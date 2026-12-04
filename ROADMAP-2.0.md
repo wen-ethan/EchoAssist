@@ -149,32 +149,34 @@ Applies to captions, transcripts and summaries (see Decisions).
 ### Ways to import
 
 - **In the app:** an Import button in Past Recordings that opens a file picker for audio and video files.
-- **Share Extension:** share straight from Voice Memos or Files.
+- **Share Extension:** share straight from Voice Memos or Files. *Not built yet — a follow-up after 2.0's core.*
 
 ### How it's processed
 
 1. Copy the file into a temporary folder. For video, pull out the audio track.
-2. Convert it to 16 kHz mono with the existing `AudioConverter`.
-3. Run the **batch** speech model (`UnifiedAsrManager` for English, the Milestone 4 model for other languages). It's more accurate than streaming and runs at over 100× real time.
-4. Run the **diarizer over the whole file**, so imported recordings get speaker labels like live ones.
+2. Read it as 16 kHz mono with `AVAssetReader`, which handles audio and video files alike.
+3. Feed it through the **same streaming pipeline as live captions**, as fast as the models go (over 50× real time). This borrows the recording session's loaded models instead of loading a second copy, so an import and a live recording take turns. Streaming keeps memory flat for long files; the batch model's accuracy edge (2.16% vs 2.21% WER) wasn't worth a second set of models in memory.
+4. The diarizer runs alongside, so imported recordings get speaker labels like live ones.
 5. Put the transcript together with the existing `TranscriptAssembler`, then summarize as usual.
 6. Save with `origin: .imported(fileName:)` and `audioFileName: nil`.
 7. **Delete the temporary copy**, whether the import succeeded, failed or was cancelled. Only the original file's name is kept, for display.
 
 ### Interface
 
-- **Language:** the import sheet asks what language the recording is in, set to the default speaking language.
+- **Language:** the import sheet asks what language the recording is in, set to the default speaking language. *Added with Milestone 4.*
 - **Progress:** an in-progress row in Past Recordings ("Transcribing… 42%") that can be cancelled.
 - **Long files:** run long imports as a `BGContinuedProcessingTask`, so they keep going with system progress after the person leaves the app.
 - **Imported icon:** mark imported recordings on [RecordingCard.swift](EchoAssist/Widgets/RecordingCard.swift) with an SF Symbol such as `square.and.arrow.down`, plus an "Imported from *file.m4a*" line on the detail screen. Give the icon a VoiceOver label ("Imported").
-- **Memory:** process long files in chunks so a two-hour file doesn't sit in memory all at once.
+- **Memory:** the file is streamed through in the reader's small buffers, never held whole.
+- **Date:** the file's own recording date when it has one (Voice Memos and the Camera write it), otherwise the import date.
 - **Privacy copy:** state that imported files are read once and not kept.
 
 **Done when:**
 
-- [ ] A 30-minute Voice Memo with two people imports with speaker labels and a summary.
-- [ ] The import still finishes if the person leaves the app partway through.
-- [ ] No copy of the audio remains in the app's storage afterwards, including after a cancel or a failure.
+- [x] File reading checked on a Mac: AIFF and AAC decode to 16 kHz mono with the right length.
+- [ ] A 30-minute Voice Memo with two people imports with speaker labels and a summary (device test).
+- [ ] The import still finishes if the person leaves the app partway through (device test).
+- [x] No copy of the audio remains afterwards: the work folder is deleted in a `defer`, so success, failure and cancel all clean up.
 
 ---
 

@@ -207,6 +207,8 @@ struct CurrentRecordingScreen: View {
             }
         } else if session.isPreparingModels {
             lockedButton("Preparing speech models…")
+        } else if session.isImporting {
+            lockedButton("Transcribing an imported file…")
         } else if downloads.isDownloading {
             lockedButton("Downloading models…")
         } else if !downloads.allDownloaded {

@@ -6,9 +6,12 @@
 //
 
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct PastRecordingScreen: View {
     @Environment(RecordingStore.self) private var store
+    @Environment(ImportCenter.self) private var imports
+    @State private var isPickingFile = false
 
     @State private var searchTerm = ""
     /// Drives navigation instead of a NavigationLink: a link inside a List
@@ -84,28 +87,72 @@ struct PastRecordingScreen: View {
     }
 
     private var recordingsList: some View {
-        List(filteredRecordings) { recording in
-            Button {
-                selectedRecordingID = recording.id
-                isShowingDetail = true
-            } label: {
-                // Only marked when the list stays on screen next to the
-                // recording it opened.
-                RecordingCard(
-                    recording: recording,
-                    isSelected: usesSplitLayout && recording.id == selectedRecordingID
-                )
+        List {
+            if let job = imports.current {
+                ImportProgressRow(job: job) {
+                    imports.cancel()
+                }
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 7, leading: 24, bottom: 7, trailing: 24))
+                .listRowBackground(Color.clear)
             }
-            .buttonStyle(.plain)
-            .listRowSeparator(.hidden)
-            .listRowInsets(EdgeInsets(top: 7, leading: 24, bottom: 7, trailing: 24))
-            .listRowBackground(Color.clear)
+            ForEach(filteredRecordings) { recording in
+                recordingRow(recording)
+            }
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(EchoPalette.surface.ignoresSafeArea())
         .navigationTitle("Past Recordings")
         .searchable(text: $searchTerm, prompt: "Search")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    isPickingFile = true
+                } label: {
+                    Label("Import Audio", systemImage: "square.and.arrow.down")
+                }
+                .disabled(!imports.canImport)
+            }
+        }
+        .fileImporter(
+            isPresented: $isPickingFile,
+            allowedContentTypes: [.audio, .movie, .audiovisualContent]
+        ) { result in
+            switch result {
+            case .success(let url): imports.importFile(at: url)
+            case .failure(let error): imports.errorMessage = error.localizedDescription
+            }
+        }
+        .alert(
+            "Import Failed",
+            isPresented: Binding(
+                get: { imports.errorMessage != nil },
+                set: { if !$0 { imports.errorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(imports.errorMessage ?? "")
+        }
+    }
+
+    private func recordingRow(_ recording: Recording) -> some View {
+        Button {
+            selectedRecordingID = recording.id
+            isShowingDetail = true
+        } label: {
+            // Only marked when the list stays on screen next to the
+            // recording it opened.
+            RecordingCard(
+                recording: recording,
+                isSelected: usesSplitLayout && recording.id == selectedRecordingID
+            )
+        }
+        .buttonStyle(.plain)
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(top: 7, leading: 24, bottom: 7, trailing: 24))
+        .listRowBackground(Color.clear)
     }
 
     private func detail(for recording: Recording) -> some View {
@@ -133,7 +180,43 @@ struct PastRecordingScreen: View {
     }
 }
 
+/// The import in progress, drawn as a card at the top of the list until the
+/// recording it becomes takes its place.
+private struct ImportProgressRow: View {
+    let job: ImportCenter.Job
+    let cancel: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(job.isSummarizing ? "Summarizing…" : "Transcribing “\(job.fileName)”")
+                    .font(.headline)
+                    .foregroundStyle(EchoPalette.textPrimary)
+                    .lineLimit(2)
+                ProgressView(value: job.isSummarizing ? 1 : job.progress)
+                    .tint(EchoPalette.primary)
+                Text(job.isSummarizing ? "Almost done" : "\(Int(job.progress * 100))% · keeps going if you leave the app")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Button(role: .cancel, action: cancel) {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.title2)
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Cancel import")
+        }
+        .padding(.horizontal, 17)
+        .padding(.vertical, 14)
+        .background(EchoPalette.fillSecondary, in: EchoCard.shape)
+        .accessibilityElement(children: .contain)
+    }
+}
+
 #Preview {
+    let store = RecordingStore()
     PastRecordingScreen()
-        .environment(RecordingStore())
+        .environment(store)
+        .environment(ImportCenter(store: store, session: RecordingSession(store: store)))
 }

@@ -52,6 +52,10 @@ final class RecordingSession {
     /// tap. The Start button is disabled while this is set, and the guard in
     /// `startListening` makes a second tap a no-op regardless.
     private(set) var isPreparingModels = false
+    /// True while an imported file is being transcribed. Imports borrow this
+    /// session's loaded models rather than loading a second copy, so the two
+    /// take turns: Start is locked until the import finishes.
+    private(set) var isImporting = false
     private(set) var lastUpdated = Date.now
     /// Goes up by one each time a recording is saved, so a screen can show a
     /// confirmation however the recording was stopped.
@@ -202,10 +206,41 @@ final class RecordingSession {
         }
     }
 
+    // MARK: - Imports
+
+    enum PipelineBusy: LocalizedError {
+        case recording
+        case modelsUnavailable(String)
+
+        var errorDescription: String? {
+            switch self {
+            case .recording: return "Stop recording before importing a file."
+            case .modelsUnavailable(let reason): return reason
+            }
+        }
+    }
+
+    /// Lends the speech pipeline, with its models loaded, to transcribe a
+    /// file. Throws if a recording is running or the models aren't there.
+    func withIdlePipeline<T>(_ work: (CaptionPipeline) async throws -> T) async throws -> T {
+        guard !isListening, !isStopping, !isPreparingModels, !isImporting else {
+            throw PipelineBusy.recording
+        }
+        isImporting = true
+        defer { isImporting = false }
+        guard await prepareModelsIfNeeded() else {
+            let reason = statusMessage
+            statusMessage = StatusText.ready
+            throw PipelineBusy.modelsUnavailable(reason)
+        }
+        statusMessage = StatusText.ready
+        return try await work(pipeline)
+    }
+
     // MARK: - Starting
 
     private func startListening() async {
-        guard !isListening, !isStopping, !isPreparingModels else { return }
+        guard !isListening, !isStopping, !isPreparingModels, !isImporting else { return }
 
         let canUseMicrophone = await AVAudioApplication.requestRecordPermission()
         guard canUseMicrophone else {

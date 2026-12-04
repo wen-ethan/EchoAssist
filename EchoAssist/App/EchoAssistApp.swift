@@ -14,6 +14,7 @@ struct EchoAssistApp: App {
     /// never run two microphones or write the same file separately.
     @State private var store: RecordingStore
     @State private var session: RecordingSession
+    @State private var imports: ImportCenter
 
     init() {
         BundledFonts.registerIfNeeded()
@@ -21,6 +22,7 @@ struct EchoAssistApp: App {
         _store = State(initialValue: store)
         let session = RecordingSession(store: store)
         _session = State(initialValue: session)
+        _imports = State(initialValue: ImportCenter(store: store, session: session))
 
         // The Live Activity's Stop button and the Start Captioning control
         // run their intents in this process; these are what they call.
@@ -33,6 +35,7 @@ struct EchoAssistApp: App {
             ContentView()
                 .environment(store)
                 .environment(session)
+                .environment(imports)
         }
     }
 }

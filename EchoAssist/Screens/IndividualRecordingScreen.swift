@@ -79,6 +79,13 @@ struct IndividualRecordingScreen: View {
         ScrollView {
             ScrollViewReader { proxy in
                 VStack(alignment: .leading, spacing: 20) {
+                    if case .imported(let fileName) = recording.origin {
+                        Label("Imported from \(fileName)", systemImage: "square.and.arrow.down")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .center)
+                    }
+
                     // AI-generated summary, centered per the mockup.
                     Text(recording.summary)
                         .font(EchoFont.reading(.body))

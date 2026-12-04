@@ -75,7 +75,9 @@ struct ContentView: View {
 
 #Preview {
     let store = RecordingStore()
+    let session = RecordingSession(store: store)
     ContentView()
         .environment(store)
-        .environment(RecordingSession(store: store))
+        .environment(session)
+        .environment(ImportCenter(store: store, session: session))
 }
