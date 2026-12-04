@@ -103,6 +103,9 @@ enum AppearancePreference: String, CaseIterable, Identifiable {
 enum EchoLinks {
     static let repositoryLabel = "github.com/wen-ethan/EchoAssist"
     static let repository = URL(string: "https://\(repositoryLabel)")!
+    /// The privacy policy lives only on the website, so there's one copy to
+    /// keep current. Published from docs/privacy.html.
+    static let privacyPolicy = URL(string: "https://wen-ethan.github.io/EchoAssist/privacy.html")!
 }
 
 /// The app-specific text size override, shared between Settings (which sets

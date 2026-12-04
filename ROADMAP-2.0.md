@@ -225,7 +225,7 @@ This replaces the current Translation page ([TranslationLanguagesScreen.swift](E
   - the "Captions are English" text on the Languages screen
   - onboarding
   - [README.md](README.md)
-  - the privacy page ([docs/privacy.html](docs/privacy.html) and [PrivacyPolicyScreen.swift](EchoAssist/Screens/PrivacyPolicyScreen.swift))
+  - the privacy page ([docs/privacy.html](docs/privacy.html); the app links to it)
 
 **Done when:**
 
@@ -315,7 +315,7 @@ Using the Watch's own mic, or running models on the Watch. The models are about 
   - the Live Activity and Watch screens at large text sizes
   - contrast for every theme
 - **Privacy:** update the policy page, the privacy manifest ([PrivacyInfo.xcprivacy](EchoAssist/PrivacyInfo.xcprivacy)) and the App Store text to cover background mic use and imported files.
-  - [x] In-app policy and [docs/privacy.html](docs/privacy.html): background captioning, the Live Activity and its notification, non-English captions, imported audio, saved translations, iOS language downloads, and the Watch.
+  - [x] [docs/privacy.html](docs/privacy.html), now the only copy (Settings links to it): background captioning, the Live Activity and its notification, non-English captions, imported audio, saved translations, iOS language downloads, and the Watch.
   - [x] Privacy manifest checked: no new required-reason APIs (the import reads the recording date from the file's metadata through AVAsset, not file timestamps), so it is unchanged.
   - [ ] App Store description and privacy answers (not in the repo).
 - **Onboarding:** add pages for languages, import, live translation and the Watch.

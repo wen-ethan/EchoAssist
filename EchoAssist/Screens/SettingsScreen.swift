@@ -35,7 +35,7 @@ struct SettingsScreen: View {
 
     /// The subpages Settings leads to.
     private enum SettingsPage: Hashable {
-        case speechModels, languages, personalization, privacyPolicy, acknowledgements
+        case speechModels, languages, personalization, acknowledgements
     }
 
     /// Side by side the detail column is never empty: until something is
@@ -117,7 +117,6 @@ struct SettingsScreen: View {
         case .speechModels: ModelDownloadsScreen()
         case .languages: LanguagesScreen()
         case .personalization: PersonalizationScreen()
-        case .privacyPolicy: PrivacyPolicyScreen()
         case .acknowledgements: AcknowledgementsScreen()
         }
     }
@@ -322,12 +321,24 @@ struct SettingsScreen: View {
         }
     }
 
+    /// A row that opens a web page, marked with an outward arrow so it reads
+    /// as leaving the app.
+    private func externalLink(_ title: String, to url: URL) -> some View {
+        Link(destination: url) {
+            HStack {
+                Text(title)
+                    .foregroundStyle(EchoPalette.textPrimary)
+                Spacer()
+                Image(systemName: "arrow.up.right")
+                    .font(.system(.footnote, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
     private var aboutSection: some View {
         Section {
-            pageLink(.privacyPolicy) {
-                Text("Privacy Policy")
-                    .foregroundStyle(EchoPalette.textPrimary)
-            }
+            externalLink("Privacy Policy", to: EchoLinks.privacyPolicy)
 
             pageLink(.acknowledgements) {
                 Text("Acknowledgements")
@@ -341,16 +352,7 @@ struct SettingsScreen: View {
                     .foregroundStyle(EchoPalette.textPrimary)
             }
 
-            Link(destination: EchoLinks.repository) {
-                HStack {
-                    Text("Source Code on GitHub")
-                        .foregroundStyle(EchoPalette.textPrimary)
-                    Spacer()
-                    Image(systemName: "arrow.up.right")
-                        .font(.system(.footnote, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                }
-            }
+            externalLink("Source Code on GitHub", to: EchoLinks.repository)
         } header: {
             Text("About")
         } footer: {
