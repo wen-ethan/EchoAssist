@@ -11,6 +11,7 @@
 //  small queue one at a time — the same way the 1.x Translation page did.
 //
 
+import Speech
 import SwiftUI
 import Translation
 
@@ -115,6 +116,15 @@ struct LanguagesScreen: View {
                     Text("iOS asks you to confirm each translation language before it downloads.")
                 }
 
+                if center.hasCaptionLimitReached {
+                    Text(
+                        "iOS lets EchoAssist keep captions in up to "
+                            + "\(AssetInventory.maximumReservedLocales) languages besides English. "
+                            + "To caption in another, turn one of those off. Translation isn't "
+                            + "affected."
+                    )
+                }
+
                 Text(
                     "Language downloads belong to iOS and are shared with other apps, so "
                         + "EchoAssist can't delete them. Translation languages can be removed in "
@@ -136,6 +146,8 @@ struct LanguagesScreen: View {
                     download(language)
                 } else if language.code != "en", language.code != center.defaultLanguageCode {
                     center.enabledCodes.remove(language.code)
+                    // Frees its caption slot for another language.
+                    Task { await center.refresh() }
                 }
             }
         )
@@ -166,7 +178,10 @@ struct LanguagesScreen: View {
                 do {
                     try await center.downloadSpeech(for: language)
                 } catch {
-                    downloadError = "\(language.name) captions: \(error.localizedDescription)"
+                    downloadError =
+                        error is CaptionSlots.LimitError
+                        ? error.localizedDescription
+                        : "\(language.name) captions: \(error.localizedDescription)"
                 }
             }
         }
@@ -239,6 +254,7 @@ private struct LanguageRow: View {
         case .downloading: captions = "Captions downloading…"
         case .downloadable: captions = "Captions need a download"
         case .unsupported: captions = "No captions on this device"
+        case .limitReached: captions = "Caption limit reached"
         case .unknown: captions = "Checking…"
         }
 
@@ -253,7 +269,7 @@ private struct LanguageRow: View {
             case .installed: translation = "Translation ready"
             case .downloading: translation = "Translation downloading…"
             case .downloadable: translation = "Translation needs a download"
-            case .unsupported: translation = "No translation"
+            case .unsupported, .limitReached: translation = "No translation"
             case .unknown: translation = "Checking…"
             }
         }

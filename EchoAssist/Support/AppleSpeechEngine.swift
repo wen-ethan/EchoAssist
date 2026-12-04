@@ -50,6 +50,9 @@ actor AppleSpeechEngine {
     }
 
     init(locale: Locale, usesSpaces: Bool) async throws {
+        // The language needs one of EchoAssist's caption slots to be used,
+        // even when its assets are already installed.
+        try await CaptionSlots.reserve(locale)
         let transcriber = SpeechTranscriber(
             locale: locale,
             transcriptionOptions: [],

@@ -104,6 +104,9 @@ final class LanguageCenter {
         case downloading
         /// This device can't do it at all.
         case unsupported
+        /// Captions only: supported, but EchoAssist already holds as many
+        /// caption languages as iOS allows (see `CaptionSlots`).
+        case limitReached
         /// Not looked up yet.
         case unknown
     }
@@ -144,6 +147,8 @@ final class LanguageCenter {
     private var pairStatuses: [String: Status] = [:]
     /// The locale SpeechTranscriber settled on for each language.
     private var resolvedSpeechLocales: [String: Locale] = [:]
+    /// Caption locales EchoAssist holds a slot for, by `CaptionSlots.key`.
+    private var reservedSpeechKeys: Set<String> = []
 
     private let availability = LanguageAvailability()
 
@@ -208,6 +213,7 @@ final class LanguageCenter {
     /// Languages screen, and needed after downloads or a trip to Settings,
     /// since iOS doesn't say when either changes.
     func refresh() async {
+        await releaseUnusedSpeech()
         let source = AppLanguage.with(code: defaultLanguageCode) ?? .english
         for language in AppLanguage.catalog {
             if language.code != "en" {
@@ -221,7 +227,14 @@ final class LanguageCenter {
     }
 
     func refreshSpeech(_ language: AppLanguage) async {
+        await loadReservations()
         speechStatuses[language.code] = await lookUpSpeech(language)
+    }
+
+    /// Whether any turned-on language can't get captions because every
+    /// slot is taken.
+    var hasCaptionLimitReached: Bool {
+        enabledLanguages.contains { speechStatus(for: $0) == .limitReached }
     }
 
     func refreshTranslation(_ language: AppLanguage) async {
@@ -253,13 +266,41 @@ final class LanguageCenter {
     private func lookUpSpeech(_ language: AppLanguage) async -> Status {
         guard let locale = await speechLocale(for: language) else { return .unsupported }
         let module = SpeechTranscriber(locale: locale, preset: .transcription)
-        switch await AssetInventory.status(forModules: [module]) {
+        let status = await AssetInventory.status(forModules: [module])
+        // Assets another app installed still need one of EchoAssist's own
+        // slots before they can be used here.
+        if status != .unsupported, status != .downloading,
+            !reservedSpeechKeys.contains(CaptionSlots.key(locale)),
+            reservedSpeechKeys.count >= AssetInventory.maximumReservedLocales
+        {
+            return .limitReached
+        }
+        switch status {
         case .installed: return .installed
         case .downloading: return .downloading
         case .supported: return .downloadable
         case .unsupported: return .unsupported
         @unknown default: return .unsupported
         }
+    }
+
+    private func loadReservations() async {
+        reservedSpeechKeys = Set(await AssetInventory.reservedLocales.map(CaptionSlots.key))
+    }
+
+    /// Gives back the slots of languages that were turned off. Slots
+    /// outlive the app, so this is the only way they're ever freed.
+    private func releaseUnusedSpeech() async {
+        var inUse: Set<String> = []
+        for language in enabledLanguages where language.code != "en" {
+            if let locale = await speechLocale(for: language) {
+                inUse.insert(CaptionSlots.key(locale))
+            }
+        }
+        for locale in await AssetInventory.reservedLocales where !inUse.contains(CaptionSlots.key(locale)) {
+            await AssetInventory.release(reservedLocale: locale)
+        }
+        await loadReservations()
     }
 
     private func lookUpTranslation(from source: AppLanguage, to target: AppLanguage) async -> Status {
@@ -284,9 +325,37 @@ final class LanguageCenter {
         guard let locale = await speechLocale(for: language) else { return }
         speechStatuses[language.code] = .downloading
         defer { Task { await refreshSpeech(language) } }
+        // Taking the slot first turns iOS's "too many allocated locales"
+        // into an explanation of the limit.
+        try await CaptionSlots.reserve(locale)
         let module = SpeechTranscriber(locale: locale, preset: .transcription)
         if let request = try await AssetInventory.assetInstallationRequest(supporting: [module]) {
             try await request.downloadAndInstall()
+        }
+    }
+}
+
+/// iOS lets each app hold caption assets for only a few languages at once
+/// (`AssetInventory.maximumReservedLocales`, 5 today). A language needs a
+/// slot to be downloaded or used, and keeps it until it's released.
+nonisolated enum CaptionSlots {
+    static func key(_ locale: Locale) -> String {
+        locale.identifier(.bcp47)
+    }
+
+    /// Takes a slot for `locale`, or does nothing if it already has one.
+    static func reserve(_ locale: Locale) async throws {
+        do {
+            try await AssetInventory.reserve(locale: locale)
+        } catch let error as SFSpeechError where error.code == .tooManyAssetLocalesAllocated {
+            throw LimitError()
+        }
+    }
+
+    struct LimitError: LocalizedError {
+        var errorDescription: String? {
+            "iOS lets EchoAssist keep captions in up to \(AssetInventory.maximumReservedLocales) "
+                + "languages besides English. Turn off one you don't caption in, then try again."
         }
     }
 }
