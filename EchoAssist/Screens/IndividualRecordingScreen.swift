@@ -81,7 +81,7 @@ struct IndividualRecordingScreen: View {
                 VStack(alignment: .leading, spacing: 20) {
                     // AI-generated summary, centered per the mockup.
                     Text(recording.summary)
-                        .font(.body)
+                        .font(EchoFont.reading(.body))
                         .foregroundStyle(EchoPalette.textPrimary)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity, alignment: .center)

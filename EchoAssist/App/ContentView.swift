@@ -56,6 +56,20 @@ struct ContentView: View {
         // presented sheets included — rather than one screen at a time.
         // `.system` resolves to nil, which leaves iOS in charge.
         .preferredColorScheme(appearance.colorScheme)
+        // UIKit chrome (alerts, the search bar's Cancel, text cursors) takes
+        // its tint from the window, not from SwiftUI's `tint` above.
+        .onChange(of: Personalization.shared.theme, initial: true) { _, theme in
+            applyWindowTint(theme)
+        }
+    }
+
+    private func applyWindowTint(_ theme: EchoTheme) {
+        let color = theme.primaryUIColor
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+            for window in scene.windows {
+                window.tintColor = color
+            }
+        }
     }
 }
 

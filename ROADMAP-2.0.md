@@ -89,8 +89,9 @@ var savedSummaryTranslations: [String: String]?  // language code → translated
 - **Colors:** each theme gets a folder in the asset catalog holding the same four colors (Primary, PrimaryFill, Container, Surface), each with a light and a dark version.
 - **Saving the choice:** save the theme in `@AppStorage`. `EchoPalette.theme` changes from the fixed `.purple` to read that setting, and the app root re-renders when it changes.
 - **System controls:** alerts, the search Cancel button and the text cursor take their color from one global accent set at build time. To recolor them, set the window's `tintColor` whenever the theme changes.
-- **Picker:** add a theme picker with color swatches to a new **Settings → Appearance** section. Light/Dark and text size move there too.
+- **Picker:** a **Settings → Theme & Font** page with color swatches, linked from a new Personalization section. Light/Dark and text size stay in Accessibility, whose single-cell layout works around a SwiftUI row-gap bug and only fits inline controls.
 - **Contrast:** every theme must meet WCAG AA contrast for white text on PrimaryFill, in both light and dark mode.
+- **Shipped themes:** Purple, Blue, Green, Orange, Pink, Graphite.
 - **Optional:** alternate app icons to match each theme.
 
 ### Fonts
@@ -100,16 +101,17 @@ Applies to captions, transcripts and summaries (see Decisions).
 - **Options:**
   - Default, Rounded, Serif and Monospaced, which are system font designs.
   - **Atkinson Hyperlegible**, which is free under the OFL license and was designed for low-vision readers.
-  - Optionally OpenDyslexic, also OFL.
+  - OpenDyslexic (OFL) left out for now.
 - **One helper:** route caption, transcript and summary text through an `EchoFont` helper. Custom fonts must use `Font.custom(_:size:relativeTo:)` so they still scale with text size.
-- **Settings:** add a font picker under Settings → Appearance, with a preview next to the existing text-size preview.
+- **Settings:** a font picker on the Theme & Font page, each option drawn in its own font, with a sample transcript as a preview.
+- **Registering the font:** at launch with `CTFontManagerRegisterFontsForURL`, since the generated Info.plist can't list `UIAppFonts`.
 - **Licenses:** add the bundled fonts' license text to [AcknowledgementsScreen.swift](EchoAssist/Screens/AcknowledgementsScreen.swift).
 
 **Done when:**
 
-- [ ] A theme change shows up everywhere right away, including alerts and the search bar.
-- [ ] Every theme passes the contrast check in light and dark mode.
-- [ ] Every font option scales from the smallest text size to the largest accessibility size without clipping.
+- [ ] A theme change shows up everywhere right away, including alerts and the search bar (device check).
+- [x] Every theme passes the contrast check in light and dark mode (lowest pair: 4.9:1).
+- [ ] Every font option scales from the smallest text size to the largest accessibility size without clipping (device check).
 
 ---
 

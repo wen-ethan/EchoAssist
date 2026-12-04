@@ -162,14 +162,14 @@ struct CurrentRecordingScreen: View {
                         let pending = Text(session.pendingLine.isEmpty ? "" : " \(session.pendingLine)")
                             .foregroundStyle(.secondary)
                         Text("\(speaker)\(spoken)\(pending)")
-                            .font(.body)
+                            .font(EchoFont.reading(.body))
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .fixedSize(horizontal: false, vertical: true)
                     } else if !session.pendingLine.isEmpty {
                         // Heard speech whose speaker isn't decided yet (the
                         // first second of a session).
                         Text(session.pendingLine)
-                            .font(.body)
+                            .font(EchoFont.reading(.body))
                             .italic()
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)

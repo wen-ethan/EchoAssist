@@ -23,7 +23,7 @@ struct RecordingCard: View {
                     .foregroundStyle(EchoPalette.textPrimary)
 
                 Text(recording.summary)
-                    .font(.subheadline)
+                    .font(EchoFont.reading(.subheadline))
                     .foregroundStyle(EchoPalette.textPrimary)
                     .lineLimit(2)
             }

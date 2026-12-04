@@ -16,6 +16,7 @@ struct EchoAssistApp: App {
     @State private var session: RecordingSession
 
     init() {
+        BundledFonts.registerIfNeeded()
         let store = RecordingStore()
         _store = State(initialValue: store)
         _session = State(initialValue: RecordingSession(store: store))

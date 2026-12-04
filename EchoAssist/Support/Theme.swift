@@ -7,12 +7,14 @@
 
 import SwiftUI
 
-/// A color theme — the set of colors that would change if the app ever let
-/// people pick a different look.
+/// A color theme — the set of colors that change when someone picks a
+/// different look in Settings → Theme & Font.
 ///
-/// Purple is the only one today and `EchoPalette.theme` pins the app to it.
-/// Adding another is meant to be two steps and no view changes: a case here,
-/// and a folder of colorsets beside `Purple` holding the same four names.
+/// Adding another is two steps and no view changes: a case here, and a
+/// folder of colorsets in the asset catalog, named after the case's
+/// `displayName`, holding the same four colors. Every theme's white-on-fill,
+/// accent-on-surface and accent-on-container pairs must meet WCAG AA (4.5:1)
+/// in both light and dark.
 ///
 /// What belongs in a theme is the accent and the tinted surface that goes
 /// with it. Colors that carry meaning rather than brand — the neutral card
@@ -20,23 +22,34 @@ import SwiftUI
 /// are shared by every theme.
 enum EchoTheme: String, CaseIterable, Identifiable {
     case purple
+    case blue
+    case green
+    case orange
+    case pink
+    case graphite
 
     var id: Self { self }
 
-    /// For a theme picker, when there is one.
     var displayName: String {
         switch self {
         case .purple: return "Purple"
+        case .blue: return "Blue"
+        case .green: return "Green"
+        case .orange: return "Orange"
+        case .pink: return "Pink"
+        case .graphite: return "Graphite"
         }
     }
 
     /// The asset-catalog folder holding this theme's colorsets. The folder
     /// is marked as providing a namespace, so its colors are addressed
     /// "Purple/Primary" and two themes can both call a color "Primary".
-    private var assetFolder: String {
-        switch self {
-        case .purple: return "Purple"
-        }
+    private var assetFolder: String { displayName }
+
+    /// The accent as a UIKit color, light and dark variants intact, for
+    /// chrome SwiftUI's `tint` doesn't reach (see `EchoPalette.theme`).
+    var primaryUIColor: UIColor? {
+        UIColor(named: "\(assetFolder)/Primary", in: .main, compatibleWith: nil)
     }
 
     /// The accent, for tints and for accent-colored text and icons. Purple
@@ -70,20 +83,18 @@ enum EchoTheme: String, CaseIterable, Identifiable {
 /// view code. Deciding what "dark" means for a color belongs in the catalog,
 /// where Xcode can preview it; this enum only names the roles.
 enum EchoPalette {
-    /// The theme every screen draws from.
+    /// The theme every screen draws from: the one picked in Settings.
     ///
-    /// Hardcoded — there is no way to change it yet. When theme picking
-    /// ships, this becomes a stored preference read at the app root, and
-    /// nothing below it has to change, because no view names a theme.
+    /// Read through `Personalization`, which is observable, so any view that
+    /// uses a theme color in its body redraws when the theme changes — no
+    /// view has to know a theme exists.
     ///
-    /// One caveat for that day. `ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME`
-    /// points at `Purple/Primary`, which is what gives UIKit-backed chrome
-    /// (alerts, confirmation dialogs, `searchable`'s Cancel, text cursors)
-    /// its tint — that chrome never sees the SwiftUI `tint` set at the app
-    /// root. The build setting is resolved by name at compile time, so there
-    /// is exactly one global accent per build: a runtime theme change has to
-    /// set the window's `tintColor` to reach that chrome.
-    static let theme: EchoTheme = .purple
+    /// One caveat. `ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME` points at
+    /// `Purple/Primary`, which is what gives UIKit-backed chrome (alerts,
+    /// confirmation dialogs, `searchable`'s Cancel, text cursors) its tint —
+    /// that chrome never sees the SwiftUI `tint` set at the app root. So the
+    /// app root also sets each window's `tintColor` when the theme changes.
+    static var theme: EchoTheme { Personalization.shared.theme }
 
     // MARK: - From the theme
 
@@ -200,7 +211,7 @@ struct SpeakerTranscriptView: View {
             ForEach(Array(zip(lines, firstOrdinals)), id: \.0.id) { line, firstOrdinal in
                 let speaker = Text("\(line.speaker): ").bold()
                 Text("\(speaker)\(highlighted(line.text, firstOrdinal: firstOrdinal))")
-                    .font(.body)
+                    .font(EchoFont.reading(.body))
                     .foregroundStyle(EchoPalette.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .id(line.id)

@@ -31,10 +31,11 @@ struct SettingsScreen: View {
     @State private var isShowingPage = false
     private let downloads = ModelDownloadCenter.shared
     private let translation = TranslationLanguageCenter.shared
+    private let personalization = Personalization.shared
 
     /// The subpages Settings leads to.
     private enum SettingsPage: Hashable {
-        case speechModels, translation, privacyPolicy, acknowledgements
+        case speechModels, translation, personalization, privacyPolicy, acknowledgements
     }
 
     /// Side by side the detail column is never empty: until something is
@@ -71,6 +72,7 @@ struct SettingsScreen: View {
     private var settingsList: some View {
         List {
             captionsSection
+            personalizationSection
             accessibilitySection
             aboutSection
         }
@@ -114,6 +116,7 @@ struct SettingsScreen: View {
         switch page {
         case .speechModels: ModelDownloadsScreen()
         case .translation: TranslationLanguagesScreen()
+        case .personalization: PersonalizationScreen()
         case .privacyPolicy: PrivacyPolicyScreen()
         case .acknowledgements: AcknowledgementsScreen()
         }
@@ -162,6 +165,29 @@ struct SettingsScreen: View {
             .tint(EchoPalette.primary)
         } header: {
             Text("Captions")
+        }
+        .listRowBackground(EchoPalette.fillSecondary)
+    }
+
+    /// Theme and reading font, on a page of their own. A one-row section,
+    /// rather than more rows in Accessibility, whose single-cell layout (see
+    /// below) only holds controls that fit inline.
+    private var personalizationSection: some View {
+        Section {
+            pageLink(.personalization) {
+                SettingsRow(
+                    "Theme & Font",
+                    subtitle: "\(personalization.theme.displayName) · "
+                        + personalization.readingFont.displayName
+                ) {
+                    Circle()
+                        .fill(EchoPalette.primaryFill)
+                        .frame(width: 20, height: 20)
+                        .accessibilityHidden(true)
+                }
+            }
+        } header: {
+            Text("Personalization")
         }
         .listRowBackground(EchoPalette.fillSecondary)
     }
