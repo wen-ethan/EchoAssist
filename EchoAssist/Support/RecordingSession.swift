@@ -533,6 +533,18 @@ final class RecordingSession {
 
     // MARK: - Saving
 
+    /// Where an elapsed-time counter should count up from: the start,
+    /// moved later by time spent paused. Nil when not recording.
+    var timerStart: Date? {
+        guard isListening, let startedAt else { return nil }
+        return startedAt.addingTimeInterval(pausedTotal)
+    }
+
+    /// Listening time so far, while paused; nil otherwise.
+    var pausedElapsed: TimeInterval? {
+        isPaused ? listeningDuration : nil
+    }
+
     /// Time spent actually listening, leaving out pauses.
     private var listeningDuration: TimeInterval? {
         guard let startedAt else { return nil }

@@ -278,16 +278,16 @@ The phone does all the processing; the Watch shows the results and controls reco
 - **Start/Stop** and an elapsed-time counter.
 - **Live captions:** the last few lines, in large text, with each speaker in a different color.
 - **Speaker-change taps** on the wrist, following the existing haptics setting.
-- **Smart Stack widget or complication** to start captioning quickly.
-- **Optional:** a read-only list of recent recordings with their summaries.
+- **Smart Stack widget or complication** to start captioning quickly. *Not built yet: it needs a watchOS widget extension, a third new target. Follow-up.*
+- **Optional:** a read-only list of recent recordings with their summaries. *Not built.*
 
 ### Data
 
-Send caption changes rather than whole transcripts, at most 2–4 times per second.
+The phone sends a small snapshot (state, timer, language, the last 5 caption blocks capped at 280 characters each) at most about 3 times a second, only when something changed. State changes also go to the application context, so the Watch app shows the right screen when it opens. Message types live in `WatchShared/`, compiled into both apps.
 
-### Test first
+### Starting from the Watch
 
-iOS normally doesn't let an app start the mic from the background. Starting from the Watch while the phone is in a pocket may only work through the `AudioRecordingIntent` approach from Milestone 2. If it doesn't, the Watch can control and display a recording but can't start one unless the phone app is open. Run this test before designing the Watch screens.
+iOS doesn't let an app start the mic from the background except through `AudioRecordingIntent`, and a WatchConnectivity message isn't one. So Start from the Watch works when the iPhone app is open; otherwise the Watch says "Open EchoAssist on your iPhone to start captioning." Stop and Resume work either way. The Control Center control from Milestone 2 is the way to start with the phone in a pocket.
 
 ### Not planned
 
@@ -295,9 +295,10 @@ Using the Watch's own mic, or running models on the Watch. The models are about 
 
 **Done when:**
 
-- [ ] Captions show on the Watch within about a second of showing on the phone.
-- [ ] Recording can be stopped from the Watch, and started from it if the early test allows.
-- [ ] Speaker-change taps arrive on the wrist.
+- [x] Watch app builds and is embedded in the iPhone app with the right companion bundle ID.
+- [ ] Captions show on the Watch within about a second of showing on the phone (device test).
+- [ ] Recording can be stopped from the Watch, and started from it while the iPhone app is open (device test).
+- [ ] Speaker-change taps arrive on the wrist (device test).
 
 ---
 

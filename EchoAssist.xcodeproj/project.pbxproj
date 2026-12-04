@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		3001DE87B2DFA4186BCCCF5C /* EchoAssistWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 946DACFD55E21D8D83B76065 /* EchoAssistWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		7FC945C1C154A6BFECC2ECEE /* EchoAssistWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A7A3994F8138B5EDB5BABB39 /* EchoAssistWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		EF90811E2FFEB635005A3F44 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = EF90811D2FFEB635005A3F44 /* FluidAudio */; };
 /* End PBXBuildFile section */
@@ -19,9 +20,27 @@
 			remoteGlobalIDString = D93806F4DDB005C7FAA5FB3D;
 			remoteInfo = EchoAssistWidgets;
 		};
+		632A3DD4371A3613C86FC5ED /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EFA125A12FFD451D008E1DC2 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3235EF27150D0694D71DB5FB;
+			remoteInfo = EchoAssistWatch;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		9C137D12934573BB4D476EC2 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				3001DE87B2DFA4186BCCCF5C /* EchoAssistWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		F62989A3E44E7DB454A73ACD /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -36,6 +55,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		946DACFD55E21D8D83B76065 /* EchoAssistWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EchoAssistWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A7A3994F8138B5EDB5BABB39 /* EchoAssistWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = EchoAssistWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		EFA125A92FFD451D008E1DC2 /* EchoAssist.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EchoAssist.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -58,12 +78,22 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		23D1CD8AEDA08212B30ED0A3 /* WatchShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = WatchShared;
+			sourceTree = "<group>";
+		};
 		2F522C09406E50CE8FDDD19E /* EchoAssistWidgets */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				5B8FCDEC7D046E47892783BB /* Exceptions for "EchoAssistWidgets" folder in "EchoAssistWidgets" target */,
 			);
 			path = EchoAssistWidgets;
+			sourceTree = "<group>";
+		};
+		87C25BF70EF471F18066B5A4 /* EchoAssistWatch */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = EchoAssistWatch;
 			sourceTree = "<group>";
 		};
 		CE793D53D342990A4249697A /* Shared */ = {
@@ -82,6 +112,13 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		62A82F9D007B321D6A891DE2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		C86F92EEEC732C4905AD5F35 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -106,6 +143,8 @@
 				EFA125AB2FFD451D008E1DC2 /* EchoAssist */,
 				2F522C09406E50CE8FDDD19E /* EchoAssistWidgets */,
 				CE793D53D342990A4249697A /* Shared */,
+				87C25BF70EF471F18066B5A4 /* EchoAssistWatch */,
+				23D1CD8AEDA08212B30ED0A3 /* WatchShared */,
 				EFA125AA2FFD451D008E1DC2 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -115,6 +154,7 @@
 			children = (
 				EFA125A92FFD451D008E1DC2 /* EchoAssist.app */,
 				A7A3994F8138B5EDB5BABB39 /* EchoAssistWidgets.appex */,
+				946DACFD55E21D8D83B76065 /* EchoAssistWatch.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -122,6 +162,29 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		3235EF27150D0694D71DB5FB /* EchoAssistWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 94A9DC9523286513C75F968B /* Build configuration list for PBXNativeTarget "EchoAssistWatch" */;
+			buildPhases = (
+				AC420CE83D59283A56D1FFBA /* Sources */,
+				62A82F9D007B321D6A891DE2 /* Frameworks */,
+				889529D13DA4C15EA990032F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				23D1CD8AEDA08212B30ED0A3 /* WatchShared */,
+				87C25BF70EF471F18066B5A4 /* EchoAssistWatch */,
+			);
+			name = EchoAssistWatch;
+			packageProductDependencies = (
+			);
+			productName = EchoAssistWatch;
+			productReference = 946DACFD55E21D8D83B76065 /* EchoAssistWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
 		D93806F4DDB005C7FAA5FB3D /* EchoAssistWidgets */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 9096E9DE282AB5C9543AE66E /* Build configuration list for PBXNativeTarget "EchoAssistWidgets" */;
@@ -153,13 +216,16 @@
 				EFA125A62FFD451D008E1DC2 /* Frameworks */,
 				EFA125A72FFD451D008E1DC2 /* Resources */,
 				F62989A3E44E7DB454A73ACD /* Embed Foundation Extensions */,
+				9C137D12934573BB4D476EC2 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				724576885F64EA9746D3FC6D /* PBXTargetDependency */,
+				44C5E38C360F16788B8AB85E /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
+				23D1CD8AEDA08212B30ED0A3 /* WatchShared */,
 				CE793D53D342990A4249697A /* Shared */,
 				EFA125AB2FFD451D008E1DC2 /* EchoAssist */,
 			);
@@ -181,6 +247,9 @@
 				LastSwiftUpdateCheck = 2660;
 				LastUpgradeCheck = 2660;
 				TargetAttributes = {
+					3235EF27150D0694D71DB5FB = {
+						CreatedOnToolsVersion = 27.2;
+					};
 					D93806F4DDB005C7FAA5FB3D = {
 						CreatedOnToolsVersion = 27.2;
 					};
@@ -208,11 +277,19 @@
 			targets = (
 				EFA125A82FFD451D008E1DC2 /* EchoAssist */,
 				D93806F4DDB005C7FAA5FB3D /* EchoAssistWidgets */,
+				3235EF27150D0694D71DB5FB /* EchoAssistWatch */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		889529D13DA4C15EA990032F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		D21D74B5AB2B5B90AD2855F5 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -237,6 +314,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AC420CE83D59283A56D1FFBA /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		EFA125A52FFD451D008E1DC2 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -247,6 +331,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		44C5E38C360F16788B8AB85E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3235EF27150D0694D71DB5FB /* EchoAssistWatch */;
+			targetProxy = 632A3DD4371A3613C86FC5ED /* PBXContainerItemProxy */;
+		};
 		724576885F64EA9746D3FC6D /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = D93806F4DDB005C7FAA5FB3D /* EchoAssistWidgets */;
@@ -289,6 +378,74 @@
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
+		};
+		5AA8C3A2A6F8D378AA653A6F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = PU87MU4QAR;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = EchoAssist;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.echoassist.iosdev;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.echoassist.iosdev.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
+		C3F06927711C171E71FD8B8F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = PU87MU4QAR;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = EchoAssist;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.echoassist.iosdev;
+				INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.echoassist.iosdev.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
 		};
 		EFA125B22FFD451E008E1DC2 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -534,6 +691,15 @@
 			buildConfigurations = (
 				F2465E3185B7E60380B787BE /* Debug */,
 				23B79738E1F93C9B69F75A6E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		94A9DC9523286513C75F968B /* Build configuration list for PBXNativeTarget "EchoAssistWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C3F06927711C171E71FD8B8F /* Debug */,
+				5AA8C3A2A6F8D378AA653A6F /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

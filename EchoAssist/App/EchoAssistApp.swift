@@ -15,6 +15,9 @@ struct EchoAssistApp: App {
     @State private var store: RecordingStore
     @State private var session: RecordingSession
     @State private var imports: ImportCenter
+    /// Keeps the Apple Watch in step with the session. Held only so it
+    /// lives as long as the app; nothing reads it.
+    @State private var watchBridge: WatchBridge
 
     init() {
         BundledFonts.registerIfNeeded()
@@ -23,6 +26,7 @@ struct EchoAssistApp: App {
         let session = RecordingSession(store: store)
         _session = State(initialValue: session)
         _imports = State(initialValue: ImportCenter(store: store, session: session))
+        _watchBridge = State(initialValue: WatchBridge(session: session))
 
         // The Live Activity's Stop button and the Start Captioning control
         // run their intents in this process; these are what they call.
