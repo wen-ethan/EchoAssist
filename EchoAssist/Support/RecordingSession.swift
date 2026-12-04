@@ -17,13 +17,19 @@
 //  - pauses when another app takes the audio session (a phone call, Siri)
 //    and resumes when iOS says it may;
 //  - rebuilds the mic tap when the audio route changes (headphones in or
-//    out), since AVAudioEngine stops itself whenever the input format does.
+//    out), since AVAudioEngine stops itself whenever the input format does;
+//  - keeps the Live Activity in step (LiveActivityController).
+//
+//  Captioning carries on in the background: the app has the `audio`
+//  background mode, and the models run on the CPU and Neural Engine, which
+//  iOS allows in the background (the GPU it doesn't).
 //
 
 import AVFAudio
 import FluidAudio
 import Foundation
 import Observation
+import UIKit
 
 @MainActor
 @Observable
@@ -58,6 +64,10 @@ final class RecordingSession {
     private let store: RecordingStore
     private let audioEngine = AVAudioEngine()
     private let pipeline = CaptionPipeline()
+    private let liveActivity = LiveActivityController()
+    /// The stop in progress, so `stop()` can wait for the save to finish.
+    private var stopTask: Task<Void, Never>?
+    private var saveBackgroundTask = UIBackgroundTaskIdentifier.invalid
     private var audioContinuation: AsyncStream<AVAudioPCMBuffer>.Continuation?
     private var audioTask: Task<Void, Never>?
     private var draftTask: Task<Void, Never>?
@@ -93,6 +103,27 @@ final class RecordingSession {
     init(store: RecordingStore) {
         self.store = store
         observeAudioSession()
+        LiveActivityController.endLeftovers()
+    }
+
+    // MARK: - Intents
+
+    /// Starts captioning for `StartCaptioningIntent`, throwing the reason if
+    /// it can't — the intent has to report failure rather than return
+    /// quietly.
+    func start() async throws {
+        guard !isListening else { return }
+        await startListening()
+        guard isListening else {
+            throw CaptioningIntentError.couldNotStart(statusMessage)
+        }
+    }
+
+    /// Stops and returns once the recording is saved, for the Live
+    /// Activity's Stop button — the app may be suspended soon after.
+    func stop() async {
+        stopListening()
+        await stopTask?.value
     }
 
     // MARK: - Controls
@@ -122,9 +153,16 @@ final class RecordingSession {
         audioContinuation = nil
         statusMessage = "Finishing captions..."
 
+        // Saving takes a moment after the mic stops; in the background, ask
+        // iOS for the time so the app isn't suspended halfway through.
+        saveBackgroundTask = UIApplication.shared.beginBackgroundTask(withName: "Save recording") {
+            [weak self] in
+            self?.endSaveBackgroundTask()
+        }
+
         // Drain buffered audio and flush the models' tails before saving, so
         // the saved transcript includes the last thing said.
-        Task {
+        stopTask = Task {
             await audioTask?.value
             audioTask = nil
             let finalBlocks = await pipeline.finishSession()
@@ -135,9 +173,18 @@ final class RecordingSession {
             openBlock = nil
             pendingLine = ""
             saveRecording()
+            liveActivity.end()
             isStopping = false
             isListening = false
+            stopTask = nil
+            endSaveBackgroundTask()
         }
+    }
+
+    private func endSaveBackgroundTask() {
+        guard saveBackgroundTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(saveBackgroundTask)
+        saveBackgroundTask = .invalid
     }
 
     /// Restarts the mic after a pause, when iOS didn't resume it by itself
@@ -151,6 +198,7 @@ final class RecordingSession {
             statusMessage = StatusText.listening
         } catch {
             statusMessage = "Couldn't resume captioning: \(error.localizedDescription)"
+            LiveActivityController.notifyPausedInBackground()
         }
     }
 
@@ -179,6 +227,10 @@ final class RecordingSession {
                     self.openBlock = block
                     self.pendingLine = pending
                     self.lastUpdated = .now
+                    if let block {
+                        let tail = pending.isEmpty ? "" : " \(pending)"
+                        self.liveActivity.captionChanged("\(block.speaker): \(block.text)\(tail)")
+                    }
                 }
             },
             blockClosed: { [weak self] block in
@@ -209,14 +261,17 @@ final class RecordingSession {
 
             try startEngine()
 
+            let startedAt = Date.now
             recordingID = UUID()
-            startedAt = .now
+            self.startedAt = startedAt
             pausedAt = nil
             pausedTotal = 0
             isPaused = false
             isListening = true
             statusMessage = StatusText.listening
             startDraftLoop()
+            liveActivity.start(at: startedAt, theme: EchoPalette.theme)
+            LiveActivityController.requestQuietNotifications()
         } catch {
             statusMessage =
                 error is SessionError
@@ -349,8 +404,7 @@ final class RecordingSession {
     /// pipeline's state, so speaker labels stay the same after resuming.
     private func interruptionBegan() {
         guard isListening, !isStopping, !isPaused else { return }
-        isPaused = true
-        pausedAt = .now
+        markPaused()
         statusMessage = "Paused while another app uses the microphone."
         store.saveDraft(draftRecording())
     }
@@ -361,6 +415,7 @@ final class RecordingSession {
             resume()
         } else {
             statusMessage = "Paused. Tap Resume to keep captioning."
+            LiveActivityController.notifyPausedInBackground()
         }
     }
 
@@ -372,18 +427,26 @@ final class RecordingSession {
         do {
             try startEngine()
         } catch {
-            isPaused = true
-            pausedAt = .now
+            markPaused()
             statusMessage = "The microphone changed and captioning paused. Tap Resume to continue."
+            LiveActivityController.notifyPausedInBackground()
         }
     }
 
+    private func markPaused() {
+        isPaused = true
+        pausedAt = .now
+        liveActivity.paused(elapsed: listeningDuration ?? 0)
+    }
+
     private func endPause() {
-        if let pausedAt {
-            pausedTotal += Date.now.timeIntervalSince(pausedAt)
-        }
-        pausedAt = nil
+        guard let pausedAt else { return }
+        pausedTotal += Date.now.timeIntervalSince(pausedAt)
+        self.pausedAt = nil
         isPaused = false
+        if let startedAt {
+            liveActivity.resumed(timerStart: startedAt.addingTimeInterval(pausedTotal))
+        }
     }
 
     // MARK: - Saving

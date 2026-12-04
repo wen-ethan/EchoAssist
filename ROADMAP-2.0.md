@@ -119,7 +119,7 @@ Applies to captions, transcripts and summaries (see Decisions).
 
 ### Background recording
 
-- **Project settings:** turn on the Audio background mode (`UIBackgroundModes = audio`) and set `NSSupportsLiveActivities = YES`.
+- **Project settings:** the Audio background mode (`UIBackgroundModes = audio`, in `EchoAssist/Info.plist`, since the generated Info.plist can't express it) and `NSSupportsLiveActivities = YES`.
 - **What already works:** the models run on the CPU and Neural Engine, not the GPU, so iOS lets them keep running in the background. The orange mic dot appears on its own.
 - **Force-quit:** a swipe-away still ends the recording, and nothing can prevent that. The draft saves from 0a mean almost nothing is lost.
 - **Memory:** a background app holding about 800 MB of models is an early target when iOS needs memory. Test long sessions while other apps are running.
@@ -127,17 +127,20 @@ Applies to captions, transcripts and summaries (see Decisions).
 
 ### Live Activity
 
-- **New target:** a widget extension with a Live Activity covering the Lock Screen and the Dynamic Island in its compact, expanded and minimal forms.
+- **New target:** `EchoAssistWidgets`, a widget extension with a Live Activity covering the Lock Screen and the Dynamic Island in its compact, expanded and minimal forms.
+- **Shared code:** a `Shared/` folder compiled into both targets holds the activity's data, the intents, `EchoTheme` and the theme colors, so the activity is drawn in the recording's theme.
 - **Timer:** `Text(timerInterval:)` counts up by itself, so the activity needs no updates for the timer.
 - **Stop button:** stops through an App Intent (`LiveActivityIntent`), and the recording saves the same way as when stopped in the app.
-- **Optional:** show the latest caption line in the expanded view, updated at most every few seconds.
+- **Latest caption:** shown on the Lock Screen and in the expanded Dynamic Island, updated at most every 4 seconds.
 - **Start from anywhere:** add a "Start captioning" control for Control Center and the Action button through `AudioRecordingIntent`. That's Apple's approved way to start recording while the app is in the background, and Milestone 6 may rely on it.
-- **Notifications:** none for a normal recording, since the Live Activity and the mic dot already show it's running. Do post one when iOS stops a recording, for example after an interruption iOS didn't let us resume from.
+- **Notifications:** none for a normal recording, since the Live Activity and the mic dot already show it's running. One is posted when captioning pauses and can't resume by itself while the app is off screen. Permission is requested as *provisional*, so there's no prompt.
+- **Leftovers:** activities left behind by a force-quit are ended at launch.
 
 **Done when:**
 
-- [ ] A 60-minute recording with the screen locked, a phone call in the middle and a Stop from the Lock Screen saves one complete transcript.
-- [ ] Recording can be started from Control Center while the app is closed.
+- [x] Extension builds and is embedded; background mode and Live Activity keys are in the built Info.plist.
+- [ ] A 60-minute recording with the screen locked, a phone call in the middle and a Stop from the Lock Screen saves one complete transcript (device test).
+- [ ] Recording can be started from Control Center while the app is closed (device test).
 
 ---
 

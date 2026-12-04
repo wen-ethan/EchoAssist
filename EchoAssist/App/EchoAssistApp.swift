@@ -19,7 +19,13 @@ struct EchoAssistApp: App {
         BundledFonts.registerIfNeeded()
         let store = RecordingStore()
         _store = State(initialValue: store)
-        _session = State(initialValue: RecordingSession(store: store))
+        let session = RecordingSession(store: store)
+        _session = State(initialValue: session)
+
+        // The Live Activity's Stop button and the Start Captioning control
+        // run their intents in this process; these are what they call.
+        RecordingIntentHandlers.start = { try await session.start() }
+        RecordingIntentHandlers.stop = { await session.stop() }
     }
 
     var body: some Scene {
