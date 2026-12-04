@@ -60,6 +60,8 @@ final class RecordingSession {
     /// Goes up by one each time a recording is saved, so a screen can show a
     /// confirmation however the recording was stopped.
     private(set) var saveCount = 0
+    /// The language being captioned, fixed for the length of a recording.
+    private(set) var language: AppLanguage = .english
 
     var hasTranscript: Bool {
         !lines.isEmpty
@@ -279,9 +281,13 @@ final class RecordingSession {
 
         guard await prepareModelsIfNeeded() else { return }
 
+        let language = LanguageCenter.shared.recordingLanguage
         do {
+            let speechLocale =
+                language == .english ? nil : await LanguageCenter.shared.speechLocale(for: language)
+            try await pipeline.resetSession(language: language, speechLocale: speechLocale)
+            self.language = language
             try configureAudioSession()
-            await pipeline.resetSession()
             // A previous transcript may still be on screen if Start comes
             // within a few seconds of the last save.
             clearTranscript()
@@ -502,14 +508,15 @@ final class RecordingSession {
             return
         }
 
-        let canSummarize = TranscriptSummarizer.isAvailable
+        let canSummarize = TranscriptSummarizer.isAvailable(forLanguage: language.code)
         let recording = Recording(
             id: recordingID,
             title: Date.now.formatted(date: .numeric, time: .shortened),
             summary: canSummarize
-                ? "Generating summary…"
+                ? Recording.summaryPlaceholder
                 : TranscriptSummarizer.snippet(for: lines),
             transcript: lines,
+            sourceLanguage: language.code,
             duration: listeningDuration
         )
         store.add(recording)
@@ -535,7 +542,8 @@ final class RecordingSession {
         Task {
             let summary: String
             do {
-                summary = try await TranscriptSummarizer.summarize(recording.transcript)
+                summary = try await TranscriptSummarizer.summarize(
+                    recording.transcript, languageCode: recording.sourceLanguage)
             } catch {
                 summary = TranscriptSummarizer.snippet(for: recording.transcript)
             }
@@ -553,6 +561,7 @@ final class RecordingSession {
             summary: "",
             transcript: lines + (openBlock.map { [$0] } ?? []),
             date: startedAt ?? .now,
+            sourceLanguage: language.code,
             duration: listeningDuration
         )
     }

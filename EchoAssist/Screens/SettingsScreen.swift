@@ -30,12 +30,12 @@ struct SettingsScreen: View {
     /// even after the user has backed out of it on a narrower screen.
     @State private var isShowingPage = false
     private let downloads = ModelDownloadCenter.shared
-    private let translation = TranslationLanguageCenter.shared
+    private let languages = LanguageCenter.shared
     private let personalization = Personalization.shared
 
     /// The subpages Settings leads to.
     private enum SettingsPage: Hashable {
-        case speechModels, translation, personalization, privacyPolicy, acknowledgements
+        case speechModels, languages, personalization, privacyPolicy, acknowledgements
     }
 
     /// Side by side the detail column is never empty: until something is
@@ -115,7 +115,7 @@ struct SettingsScreen: View {
     private func page(_ page: SettingsPage) -> some View {
         switch page {
         case .speechModels: ModelDownloadsScreen()
-        case .translation: TranslationLanguagesScreen()
+        case .languages: LanguagesScreen()
         case .personalization: PersonalizationScreen()
         case .privacyPolicy: PrivacyPolicyScreen()
         case .acknowledgements: AcknowledgementsScreen()
@@ -154,10 +154,9 @@ struct SettingsScreen: View {
             }
             .onAppear { downloads.refreshFromDisk() }
 
-            pageLink(.translation) {
-                SettingsRowLabel("Translation", subtitle: translation.overallSummary)
+            pageLink(.languages) {
+                SettingsRowLabel("Languages", subtitle: languages.overallSummary)
             }
-            .task { await translation.refresh() }
 
             Toggle(isOn: $hapticsEnabled) {
                 SettingsRowLabel("Haptics", subtitle: "Vibrate when switching speakers")

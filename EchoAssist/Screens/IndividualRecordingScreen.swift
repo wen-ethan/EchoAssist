@@ -17,14 +17,9 @@ struct IndividualRecordingScreen: View {
     /// Global ordinal (across all transcript lines) of the selected search
     /// match — the one shown highlighted in orange and scrolled to.
     @State private var currentMatchIndex = 0
-    @State private var language: TranslationLanguage? = .english
+    /// The translation shown, or nil for the original.
+    @State private var target: AppLanguage?
     @State private var translationConfig: TranslationSession.Configuration?
-    /// Finished translations, kept for this visit so re-picking a language is
-    /// instant. Only the translated *text* is cached, positionally matched to
-    /// `recording.transcript`; speaker names are read live from the transcript
-    /// when the lines are built, so renaming a speaker shows up in every
-    /// language instead of only the untranslated one.
-    @State private var translations: [TranslationLanguage: [String]] = [:]
     @State private var isTranslating = false
     @State private var translationError: String?
     @State private var isRenaming = false
@@ -43,12 +38,21 @@ struct IndividualRecordingScreen: View {
         return lines.joined(separator: "\n")
     }
 
-    /// The transcript in the selected language. The recording is captioned
-    /// in English, so English (or no selection) shows the original; other
-    /// languages show their cached translation once it lands.
+    private let languages = LanguageCenter.shared
+
+    private var sourceLanguage: AppLanguage {
+        AppLanguage.forCode(recording.sourceLanguage)
+    }
+
+    /// The transcript in the selected language: the original, or its saved
+    /// translation once it lands. Translations are saved on the recording,
+    /// so a language is only ever translated once. Only the translated
+    /// *text* is kept, positionally matched to `recording.transcript`;
+    /// speaker names are read live from the transcript when the lines are
+    /// built, so renaming a speaker shows up in every language.
     private var displayedTranscript: [SpeakerLine] {
-        guard let language, language != .english,
-              let texts = translations[language],
+        guard let target,
+              let texts = recording.savedTranslations?[target.code],
               texts.count == recording.transcript.count
         else { return recording.transcript }
         // Keep each line's original id so search scroll targets survive a
@@ -87,7 +91,7 @@ struct IndividualRecordingScreen: View {
                     }
 
                     // AI-generated summary, centered per the mockup.
-                    Text(recording.summary)
+                    Text(displayedSummary)
                         .font(EchoFont.reading(.body))
                         .foregroundStyle(EchoPalette.textPrimary)
                         .multilineTextAlignment(.center)
@@ -125,7 +129,12 @@ struct IndividualRecordingScreen: View {
             // While searching, the bottom bar becomes the match navigator —
             // like Safari's find-on-page bar replacing the toolbar.
             if searchTerm.isEmpty {
-                TranslationWidget(language: $language, isTranslating: isTranslating)
+                TranslationWidget(
+                    target: $target,
+                    source: sourceLanguage,
+                    targets: languages.translationTargets(from: recording.sourceLanguage),
+                    isTranslating: isTranslating
+                )
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 24)
                     .padding(.bottom, 8)
@@ -133,16 +142,20 @@ struct IndividualRecordingScreen: View {
                 matchNavigator
             }
         }
-        .onChange(of: language) { _, selected in
-            guard let selected, selected != .english, translations[selected] == nil else { return }
-            let target = selected.locale
-            if translationConfig?.target == target {
+        .task {
+            // Which pairs iOS can translate, so the menu hides the rest.
+            await languages.refreshPairs(from: recording.sourceLanguage)
+        }
+        .onChange(of: target) { _, selected in
+            guard let selected, recording.savedTranslations?[selected.code] == nil else { return }
+            let targetLanguage = selected.translationLanguage
+            if translationConfig?.target == targetLanguage {
                 // Same pair as a previous (failed) attempt: a fresh session
                 // only starts if the configuration is invalidated.
                 translationConfig?.invalidate()
             } else {
                 translationConfig = TranslationSession.Configuration(
-                    source: Locale.Language(identifier: "en"), target: target)
+                    source: sourceLanguage.translationLanguage, target: targetLanguage)
             }
         }
         .translationTask(translationConfig) { session in
@@ -314,29 +327,58 @@ struct IndividualRecordingScreen: View {
         }
     }
 
-    /// Batch-translates every transcript line into the selected language and
-    /// caches the result. Speaker names stay untranslated; only the spoken
-    /// text goes through the session.
+    /// The summary in the selected language, when it has been translated.
+    private var displayedSummary: String {
+        guard let target, let summary = recording.savedSummaryTranslations?[target.code]
+        else { return recording.summary }
+        return summary
+    }
+
+    private static let summaryRequestID = "summary"
+
+    /// Batch-translates every transcript line, and the summary, into the
+    /// selected language and saves the result on the recording. Speaker
+    /// names stay untranslated; only the spoken text goes through the
+    /// session.
     private func translateTranscript(with session: TranslationSession) async {
-        guard let target = language, target != .english else { return }
+        guard let target else { return }
         isTranslating = true
         defer { isTranslating = false }
         do {
-            let requests = recording.transcript.enumerated().map { index, line in
+            var requests = recording.transcript.enumerated().map { index, line in
                 TranslationSession.Request(
                     sourceText: line.text, clientIdentifier: String(index))
             }
-            // Falls back to the original text for any line the session skips,
-            // keeping the cache positionally aligned with the transcript.
-            var texts = recording.transcript.map(\.text)
-            for response in try await session.translations(from: requests) {
-                guard let id = response.clientIdentifier, let index = Int(id) else { continue }
-                texts[index] = response.targetText
+            // A summary still being written would be saved translated as the
+            // placeholder, so it waits for a later visit.
+            let translatesSummary = recording.summary != Recording.summaryPlaceholder
+            if translatesSummary {
+                requests.append(
+                    TranslationSession.Request(
+                        sourceText: recording.summary, clientIdentifier: Self.summaryRequestID))
             }
-            translations[target] = texts
+            // Falls back to the original text for any line the session skips,
+            // keeping the saved lines positionally aligned with the transcript.
+            var texts = recording.transcript.map(\.text)
+            var summary: String?
+            for response in try await session.translations(from: requests) {
+                guard let id = response.clientIdentifier else { continue }
+                if id == Self.summaryRequestID {
+                    summary = response.targetText
+                } else if let index = Int(id), texts.indices.contains(index) {
+                    texts[index] = response.targetText
+                }
+            }
+            recording.savedTranslations = (recording.savedTranslations ?? [:])
+                .merging([target.code: texts]) { $1 }
+            if let summary {
+                recording.savedSummaryTranslations = (recording.savedSummaryTranslations ?? [:])
+                    .merging([target.code: summary]) { $1 }
+            }
+            store.update(recording)
         } catch {
             translationError = error.localizedDescription
-            language = .english
+            self.target = nil
         }
     }
 }

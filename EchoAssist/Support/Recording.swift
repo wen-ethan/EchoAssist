@@ -72,6 +72,9 @@ struct Recording: Identifiable, Hashable, Codable {
     /// Every recording made before 2.0 was captioned in English.
     static let defaultSourceLanguage = "en"
 
+    /// Shown as the summary until the on-device model has written one.
+    static let summaryPlaceholder = "Generating summary…"
+
     var isImported: Bool {
         if case .imported = origin { return true }
         return false

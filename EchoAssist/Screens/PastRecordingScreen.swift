@@ -12,6 +12,9 @@ struct PastRecordingScreen: View {
     @Environment(RecordingStore.self) private var store
     @Environment(ImportCenter.self) private var imports
     @State private var isPickingFile = false
+    /// A picked file waiting for its language to be chosen.
+    @State private var fileAwaitingLanguage: URL?
+    private let languages = LanguageCenter.shared
 
     @State private var searchTerm = ""
     /// Drives navigation instead of a NavigationLink: a link inside a List
@@ -120,8 +123,28 @@ struct PastRecordingScreen: View {
             allowedContentTypes: [.audio, .movie, .audiovisualContent]
         ) { result in
             switch result {
-            case .success(let url): imports.importFile(at: url)
+            case .success(let url): chooseLanguage(for: url)
             case .failure(let error): imports.errorMessage = error.localizedDescription
+            }
+        }
+        .confirmationDialog(
+            "What language is the recording in?",
+            isPresented: Binding(
+                get: { fileAwaitingLanguage != nil },
+                set: { if !$0 { fileAwaitingLanguage = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            ForEach(importLanguages) { language in
+                Button(language.name) {
+                    if let url = fileAwaitingLanguage {
+                        imports.importFile(at: url, language: language)
+                    }
+                    fileAwaitingLanguage = nil
+                }
+            }
+            Button("Cancel", role: .cancel) {
+                fileAwaitingLanguage = nil
             }
         }
         .alert(
@@ -134,6 +157,21 @@ struct PastRecordingScreen: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(imports.errorMessage ?? "")
+        }
+    }
+
+    /// Languages a file can be transcribed in, the usual one first.
+    private var importLanguages: [AppLanguage] {
+        let usual = languages.recordingLanguage
+        return [usual] + languages.captionLanguages.filter { $0 != usual }
+    }
+
+    /// Asks for the file's language when there's a choice to make.
+    private func chooseLanguage(for url: URL) {
+        if importLanguages.count > 1 {
+            fileAwaitingLanguage = url
+        } else {
+            imports.importFile(at: url, language: languages.recordingLanguage)
         }
     }
 

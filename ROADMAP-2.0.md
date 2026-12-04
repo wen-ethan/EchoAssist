@@ -189,7 +189,7 @@ The current model, `parakeet-unified-en`, is English-only. Compare these on accu
 - **Apple SpeechAnalyzer / SpeechTranscriber:** on-device, many languages, downloads managed by iOS, word timings through `.audioTimeRange`.
 - **FluidAudio Nemotron Multilingual:** 9 languages, each a separate download that we manage.
 
-Likely result: keep Parakeet for English and use SpeechTranscriber for other languages, behind one shared `SpeechTranscribing` protocol. The speaker model (Sortformer) doesn't depend on language, so it stays.
+**Decision:** keep Parakeet for English and use SpeechTranscriber for every other language. `AppleSpeechEngine` feeds SpeechAnalyzer the same 16 kHz samples the diarizer gets, stamped on the session clock, and turns its timed results into the same `TokenTiming`s Parakeet produces, so the transcript assembler and speaker attribution work unchanged. Checked on a Mac: Spanish comes back one timed run per word, Mandarin one per character. Languages written without spaces (Chinese, Japanese, Thai) are joined without them.
 
 ### 4b. A combined language manager
 
@@ -203,6 +203,8 @@ Replace the fixed 7-language `TranslationLanguage` enum with a catalog based on 
 
 ### 4c. Settings → Languages
 
+*Built with one simplification:* "default speaking language" and "last language used" are one setting. The chip on the recording screen and the picker in Settings change the same value.
+
 This replaces the current Translation page ([TranslationLanguagesScreen.swift](EchoAssist/Screens/TranslationLanguagesScreen.swift)).
 
 - **Default language:** a "Default speaking language" picker.
@@ -212,7 +214,7 @@ This replaces the current Translation page ([TranslationLanguagesScreen.swift](E
 
 ### 4d. Recording and transcript screens
 
-- **Before recording:** a language chip next to Start, set to the last language used.
+- **Before recording:** a language chip in the recording screen's header, set to the last language used.
 - **Saving:** each recording stores `sourceLanguage`.
 - **Translate menu** ([TranslationWidget.swift](EchoAssist/Widgets/TranslationWidget.swift)):
   - The first item is **"None (English)"**, or whatever the recording's language is, and it shows the original text.
@@ -227,10 +229,11 @@ This replaces the current Translation page ([TranslationLanguagesScreen.swift](E
 
 **Done when:**
 
-- [ ] A Spanish conversation captions live in Spanish with speaker labels.
-- [ ] It saves as "None (Spanish)" with a Spanish summary.
-- [ ] It can be translated to English (summary included) but not to Spanish.
-- [ ] Recordings from 1.x show as "None (English)".
+- [ ] A Spanish conversation captions live in Spanish with speaker labels (device test).
+- [ ] It saves as "None (Spanish)" with a Spanish summary (device test).
+- [x] The translate menu leaves out the recording's own language and offers "None (<language>)" first.
+- [x] Recordings from 1.x read as English, so they show "None (English)".
+- [x] Translations and translated summaries are saved on the recording, so each language is translated once.
 
 ---
 

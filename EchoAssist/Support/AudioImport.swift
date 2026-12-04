@@ -53,7 +53,7 @@ final class ImportCenter {
         current == nil && !session.isListening
     }
 
-    func importFile(at url: URL) {
+    func importFile(at url: URL, language: AppLanguage) {
         guard current == nil else { return }
         guard !session.isListening else {
             errorMessage = RecordingSession.PipelineBusy.recording.localizedDescription
@@ -63,7 +63,7 @@ final class ImportCenter {
         current = Job(fileName: fileName)
         beginBackgroundTask(for: fileName)
         task = Task {
-            await run(url)
+            await run(url, language: language)
         }
     }
 
@@ -73,7 +73,7 @@ final class ImportCenter {
 
     // MARK: - Work
 
-    private func run(_ source: URL) async {
+    private func run(_ source: URL, language: AppLanguage) async {
         let fileName = source.lastPathComponent
         let workFolder = FileManager.default.temporaryDirectory
             .appendingPathComponent("import-\(UUID().uuidString)", isDirectory: true)
@@ -87,8 +87,12 @@ final class ImportCenter {
 
         do {
             let copy = try Self.copyIntoWorkFolder(source, folder: workFolder)
+            let speechLocale =
+                language == .english ? nil : await LanguageCenter.shared.speechLocale(for: language)
             let result = try await session.withIdlePipeline { pipeline in
-                try await FileTranscriber.transcribe(copy, with: pipeline) { progress in
+                try await FileTranscriber.transcribe(
+                    copy, language: language, speechLocale: speechLocale, with: pipeline
+                ) { progress in
                     Task { @MainActor in
                         self.reportProgress(progress)
                     }
@@ -98,7 +102,7 @@ final class ImportCenter {
                 errorMessage = "No speech was found in “\(fileName)”."
                 return
             }
-            await save(result, fileName: fileName)
+            await save(result, fileName: fileName, language: language)
             succeeded = true
         } catch is CancellationError {
             // Cancelled from the progress row or by iOS; nothing to report.
@@ -112,19 +116,22 @@ final class ImportCenter {
         backgroundTask?.progress.completedUnitCount = Int64(progress * 100)
     }
 
-    private func save(_ result: FileTranscriber.Result, fileName: String) async {
+    private func save(_ result: FileTranscriber.Result, fileName: String, language: AppLanguage) async {
         let title = (fileName as NSString).deletingPathExtension
         var recording = Recording(
             title: title.isEmpty ? fileName : title,
             summary: TranscriptSummarizer.snippet(for: result.lines),
             transcript: result.lines,
             date: result.recordedAt ?? .now,
+            sourceLanguage: language.code,
             origin: .imported(fileName: fileName),
             duration: result.duration
         )
-        if TranscriptSummarizer.isAvailable {
+        if TranscriptSummarizer.isAvailable(forLanguage: language.code) {
             current?.isSummarizing = true
-            if let summary = try? await TranscriptSummarizer.summarize(result.lines) {
+            if let summary = try? await TranscriptSummarizer.summarize(
+                result.lines, languageCode: language.code)
+            {
                 recording.summary = summary
             }
         }
@@ -225,6 +232,8 @@ nonisolated enum FileTranscriber {
 
     static func transcribe(
         _ url: URL,
+        language: AppLanguage,
+        speechLocale: Locale?,
         with pipeline: CaptionPipeline,
         progress: @escaping @Sendable (Double) -> Void
     ) async throws -> Result {
@@ -261,7 +270,7 @@ nonisolated enum FileTranscriber {
             for await block in blocks { lines.append(block) }
             return lines
         }
-        await pipeline.resetSession()
+        try await pipeline.resetSession(language: language, speechLocale: speechLocale)
         await pipeline.setHandlers(live: { _, _ in }, blockClosed: { blockSink.yield($0) })
 
         var secondsRead = 0.0

@@ -16,6 +16,7 @@ struct CurrentRecordingScreen: View {
     /// is landscape. See `onSplitLayoutChange`.
     @State private var usesSplitLayout = false
     private let downloads = ModelDownloadCenter.shared
+    private let languages = LanguageCenter.shared
 
     /// Stacked like a phone, or — wide and landscape, where height is the
     /// scarce dimension — status and the button sharing a row beneath the
@@ -101,9 +102,45 @@ struct CurrentRecordingScreen: View {
             }
 
             Spacer()
+
+            languageChip
         }
         .padding(16)
         .background(EchoPalette.fillSecondary, in: EchoCard.shape)
+    }
+
+    /// The language captions are in. Picked before a recording and locked
+    /// during one; the choice is remembered for next time.
+    private var languageChip: some View {
+        let current = session.isListening ? session.language : languages.recordingLanguage
+        return Menu {
+            Picker("Captions Language", selection: Binding(
+                get: { current.code },
+                set: { languages.defaultLanguageCode = $0 }
+            )) {
+                ForEach(languages.captionLanguages) { language in
+                    Text(language.name).tag(language.code)
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            HStack(spacing: 4) {
+                Text(current.name)
+                if !session.isListening {
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(.caption2, weight: .semibold))
+                }
+            }
+            .font(.system(.subheadline, weight: .semibold))
+            .foregroundStyle(EchoPalette.primary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(EchoPalette.accentContainer, in: Capsule())
+        }
+        .disabled(session.isListening || session.isPreparingModels)
+        .accessibilityLabel("Captions language")
+        .accessibilityValue(current.name)
+        .task { await languages.refresh() }
     }
 
     /// Listening with the mic actually running — not paused.
