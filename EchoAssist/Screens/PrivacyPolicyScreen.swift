@@ -12,7 +12,7 @@ import SwiftUI
 
 struct PrivacyPolicyScreen: View {
     /// Shown at the top of the page and updated when the policy text changes.
-    private static let lastUpdated = "October 21, 2026"
+    private static let lastUpdated = "December 4, 2026"
 
     var body: some View {
         ScrollView {
@@ -37,9 +37,22 @@ struct PrivacyPolicyScreen: View {
                             + "each line can be labeled with a speaker."
                     )
                     PolicyText(
+                        "For languages other than English, captions come from Apple's "
+                            + "speech recognizer instead, which also runs on this device."
+                    )
+                    PolicyText(
                         "Audio is processed as it arrives and is not written to storage. "
                             + "When you tap Stop, the audio is gone — only the text "
                             + "transcript is kept."
+                    )
+                    PolicyText(
+                        "If you leave EchoAssist while captioning, it keeps listening in "
+                            + "the background. iOS shows the microphone indicator the whole "
+                            + "time, and a Live Activity on the Lock Screen and in the "
+                            + "Dynamic Island shows the latest caption until you stop. If "
+                            + "another app takes the microphone, EchoAssist pauses and "
+                            + "leaves a quiet notification saying so. That notification is "
+                            + "created on this device and contains no captions."
                     )
                     PolicyText(
                         "iOS asks for microphone permission the first time you start captions, and "
@@ -48,11 +61,21 @@ struct PrivacyPolicyScreen: View {
                     )
                 }
 
+                PolicySection("Imported audio") {
+                    PolicyText(
+                        "When you import an audio file, EchoAssist makes a temporary copy, "
+                            + "transcribes it on this device, and deletes the copy when "
+                            + "it's done. Your original file is not changed. The transcript "
+                            + "is saved like any other recording, along with the file's "
+                            + "name; the audio itself is not kept."
+                    )
+                }
+
                 PolicySection("What is stored on your device") {
-                    PolicyBullet("Saved recordings — the title, date, speaker-labeled transcript, and summary of each session.")
-                    PolicyBullet("Your preferences — haptics, text size, appearance, and whether you've seen the onboarding walkthrough.")
+                    PolicyBullet("Saved recordings — the title, date, language, speaker-labeled transcript, and summary of each session, plus the file name for imported audio.")
+                    PolicyBullet("Your preferences — haptics, text size, appearance, color theme, font, languages, and whether you've seen the onboarding walkthrough.")
                     PolicyBullet("The downloaded speech models (about 800 MB), so captioning works without a network connection.")
-                    PolicyBullet("Translations you've generated, cached so switching languages stays instant.")
+                    PolicyBullet("Translations of a transcript or summary, saved with that recording so you don't have to translate it again.")
                     PolicyText(
                         "All of it lives in EchoAssist's own storage on this device, which "
                             + "other apps cannot read. If you back up your iPhone to iCloud "
@@ -70,19 +93,32 @@ struct PrivacyPolicyScreen: View {
                             + "transcript — no cloud service is used as a fallback."
                     )
                     PolicyText(
-                        "The first time you pick a language, iOS may download that language "
-                            + "pack from Apple. That request contains only the language you "
-                            + "chose — never your transcript."
+                        "The first time you turn on or pick a language, iOS may download "
+                            + "speech or translation files for it from Apple. That request "
+                            + "contains only the language you chose — never your audio or "
+                            + "your transcript."
                     )
                 }
 
                 PolicySection("When EchoAssist uses the network") {
-                    PolicyText("The app makes network requests in exactly one case:")
+                    PolicyText("EchoAssist itself makes network requests in exactly one case:")
                     PolicyBullet("Downloading the two speech models from their public host the first time you set up captioning, or after you remove and re-download them.")
                     PolicyText(
                         "That request asks for model files and sends nothing about you or "
-                            + "your recordings. Once the models are on your device, "
-                            + "EchoAssist captions, summarizes, and translates fully offline."
+                            + "your recordings. Language files for other languages are "
+                            + "downloaded by iOS, as described above. Once the files you "
+                            + "need are on your device, EchoAssist captions, summarizes, "
+                            + "and translates fully offline."
+                    )
+                }
+
+                PolicySection("Apple Watch") {
+                    PolicyText(
+                        "The Watch app doesn't use its own microphone. Your iPhone sends "
+                            + "it the latest captions over Apple's direct iPhone-to-Watch "
+                            + "connection, and the Watch sends back Start and Stop. The "
+                            + "Watch doesn't save recordings; it only shows the most recent "
+                            + "captions."
                     )
                 }
 

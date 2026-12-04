@@ -13,31 +13,39 @@
   </header>
 
   <p><strong>Your conversations stay on your phone.</strong><br>
-  Last updated October 21, 2026</p>
+  Last updated December 4, 2026</p>
 
   <h2>The short version</h2>
   <p>EchoAssist has no accounts, no servers, and no analytics. Everything it hears and everything it writes down stays on your device. We, the people who made EchoAssist, never receive your audio, your transcripts, or any record of how you use the app.</p>
 
   <h2>Microphone and audio</h2>
   <p>When you tap Start, EchoAssist listens through the microphone and feeds the audio to two speech models running on your device: one turns speech into text, the other tells voices apart so each line can be labeled with a speaker.</p>
+  <p>For languages other than English, captions come from Apple's speech recognizer instead, which also runs on your device.</p>
   <p>Audio is processed as it arrives and is not written to storage. When you tap Stop, the audio is gone and only the text transcript is kept.</p>
+  <p>If you leave EchoAssist while captioning, it keeps listening in the background. iOS shows the microphone indicator the whole time, and a Live Activity on the Lock Screen and in the Dynamic Island shows the latest caption until you stop. If another app takes the microphone, EchoAssist pauses and leaves a quiet notification saying so. That notification is created on your device and contains no captions.</p>
   <p>iOS asks for microphone permission the first time you start captions. You can revoke it any time in Settings &rarr; Privacy &amp; Security &rarr; Microphone.</p>
+
+  <h2>Imported audio</h2>
+  <p>When you import an audio file, EchoAssist makes a temporary copy, transcribes it on your device, and deletes the copy when it's done. Your original file is not changed. The transcript is saved like any other recording, along with the file's name; the audio itself is not kept.</p>
 
   <h2>What is stored on your device</h2>
   <ul>
-    <li>Saved recordings: the title, date, speaker-labeled transcript, and summary of each session.</li>
-    <li>Your preferences: haptics, text size, appearance, and whether you've seen the onboarding walkthrough.</li>
+    <li>Saved recordings: the title, date, language, speaker-labeled transcript, and summary of each session, plus the file name for imported audio.</li>
+    <li>Your preferences: haptics, text size, appearance, color theme, font, languages, and whether you've seen the onboarding walkthrough.</li>
     <li>The downloaded speech models (about 800 MB), so captioning works without a network connection.</li>
-    <li>Translations you've generated, cached so switching languages is instant.</li>
+    <li>Translations of a transcript or summary, saved with that recording so you don't have to translate it again.</li>
   </ul>
   <p>All of it lives in EchoAssist's own storage on your device, which other apps cannot read. If you back up your iPhone to iCloud or a computer, that backup includes your saved transcripts, protected by the same encryption as the rest of the backup.</p>
 
   <h2>AI summaries and translation</h2>
   <p>Summaries are written by Apple Intelligence's on-device model and translations by Apple's on-device Translation framework. Both run locally on your iPhone. On devices without Apple Intelligence, the summary is the opening of the transcript; no cloud service is used as a fallback.</p>
-  <p>The first time you pick a language, iOS may download that language pack from Apple. That request contains only the language you chose, never your transcript.</p>
+  <p>The first time you turn on or pick a language, iOS may download speech or translation files for it from Apple. That request contains only the language you chose, never your audio or your transcript.</p>
 
   <h2>When EchoAssist uses the network</h2>
-  <p>The app makes network requests in one case: downloading the two speech models from their public host the first time you set up captioning, or after you remove and re-download them. That request asks for model files and sends nothing about you or your recordings. Once the models are on your device, EchoAssist captions, summarizes, and translates fully offline.</p>
+  <p>EchoAssist itself makes network requests in one case: downloading the two speech models from their public host the first time you set up captioning, or after you remove and re-download them. That request asks for model files and sends nothing about you or your recordings. Language files for other languages are downloaded by iOS, as described above. Once the files you need are on your device, EchoAssist captions, summarizes, and translates fully offline.</p>
+
+  <h2>Apple Watch</h2>
+  <p>The Watch app doesn't use its own microphone. Your iPhone sends it the latest captions over Apple's direct iPhone-to-Watch connection, and the Watch sends back Start and Stop. The Watch doesn't save recordings; it only shows the most recent captions.</p>
 
   <h2>Sharing is always your choice</h2>
   <p>Exporting a recording opens the standard iOS share sheet with the transcript as plain text. Where it goes from there is up to you, and that app's own privacy policy applies from that point.</p>

@@ -315,5 +315,11 @@ Using the Watch's own mic, or running models on the Watch. The models are about 
   - the Live Activity and Watch screens at large text sizes
   - contrast for every theme
 - **Privacy:** update the policy page, the privacy manifest ([PrivacyInfo.xcprivacy](EchoAssist/PrivacyInfo.xcprivacy)) and the App Store text to cover background mic use and imported files.
+  - [x] In-app policy and [docs/privacy.html](docs/privacy.html): background captioning, the Live Activity and its notification, non-English captions, imported audio, saved translations, iOS language downloads, and the Watch.
+  - [x] Privacy manifest checked: no new required-reason APIs (the import reads the recording date from the file's metadata through AVAsset, not file timestamps), so it is unchanged.
+  - [ ] App Store description and privacy answers (not in the repo).
 - **Onboarding:** add pages for languages, import, live translation and the Watch.
+  - [ ] Not done yet. The current pages are still accurate, but none show the new features. The pages need new demo clips, which have to be recorded on a device.
 - **README:** update the feature list and the speech pipeline section for the new models.
+  - [x] Done, along with the app structure and requirements.
+- [x] Version set to 2.0 for every target.
