@@ -12,7 +12,6 @@ struct ContentView: View {
         case settings, recording, pastRecordings
     }
 
-    @State private var store = RecordingStore()
     @State private var selectedTab: AppTab = .recording
     @AppStorage("hasSeenOnboarding") private var hasSeenOnboarding = false
     @AppStorage(TextSizePreference.useSystemKey) private var useSystemTextSize = true
@@ -36,7 +35,6 @@ struct ContentView: View {
             }
         }
         .tint(EchoPalette.primary)
-        .environment(store)
         .onAppear {
             if !hasSeenOnboarding {
                 showOnboarding = true
@@ -62,5 +60,8 @@ struct ContentView: View {
 }
 
 #Preview {
+    let store = RecordingStore()
     ContentView()
+        .environment(store)
+        .environment(RecordingSession(store: store))
 }

@@ -451,8 +451,13 @@ actor CaptionPipeline {
     /// End of recording: flush both models' internal buffers (audio shorter
     /// than one chunk, the diarizer's tentative tail) and close the open
     /// block so the last thing said isn't dropped.
-    func finishSession() async {
-        guard let asr, let diarizer else { return }
+    ///
+    /// The final blocks are *returned* rather than sent through the
+    /// blockClosed handler: the handler hops to the main actor in a Task, so
+    /// a caller that saves right after this returns could otherwise save
+    /// before the last block arrives.
+    func finishSession() async -> [SpeakerLine] {
+        guard let asr, let diarizer else { return [] }
 
         _ = try? await asr.finish()
         assembler.add(tokens: await asr.consumeTokenTimings())
@@ -461,7 +466,9 @@ actor CaptionPipeline {
             assembler.add(update: update, frameDuration: Self.diarizerFrameDuration)
         }
 
-        publish(flush: true)
+        let finalBlocks = assembler.closeReadyBlocks(flush: true)
+        liveHandler?(nil, "")
+        return finalBlocks
     }
 
     /// Sends newly closed blocks, then the current open block + pending text.

@@ -49,7 +49,9 @@ Milestones 0 and 1 can run in parallel. Run the two early tests (4a, the speech 
 - **Shared session:** add a `RecordingSession` that `ContentView` owns next to `RecordingStore` and passes to the screens through the environment. It handles the audio engine, the caption pipeline, saving and the summary request.
 - **Thinner screen:** `CurrentRecordingScreen` just shows the session's state and sends taps to it.
 - **Crash protection:** save a draft to disk every ~30 seconds while recording. If iOS kills the app or someone force-quits it, the next launch recovers the transcript as a recording marked "(recovered)".
-- **Interruptions:** handle phone calls, Siri, and headphones being plugged in or pulled out. The app ignores these today. Pause during a call, resume after it, and add a note to the transcript that recording was paused.
+- **Interruptions:** handle phone calls, Siri, and headphones being plugged in or pulled out. Pause during a call and resume after it, or show a Resume button if iOS doesn't resume by itself. The speech pipeline keeps its state across the pause, so speaker labels stay the same afterwards. Paused time doesn't count toward the recording's duration.
+  - *Later:* a "paused" note in the transcript. Putting it in the right place needs the transcript assembler to mark a break at a point in time, because the diarizer runs 1–2 s behind.
+- **Safer loading:** if `recordings.json` exists but can't be read, keep a copy of it and start empty, instead of writing the welcome sample over it as 1.2 did.
 
 ### 0b. New recording fields
 
@@ -68,10 +70,12 @@ var savedSummaryTranslations: [String: String]?  // language code → translated
 
 **Done when:**
 
-- [ ] Recording works the same as 1.2, from the new `RecordingSession`.
-- [ ] Recordings saved in 1.x still load.
-- [ ] Force-quitting mid-recording recovers the transcript on the next launch.
-- [ ] A phone call pauses and resumes recording.
+- [x] `RecordingSession` owns the mic, the pipeline and saving; the app builds with no warnings.
+- [ ] Recording works the same as 1.2 on a device.
+- [x] Recordings saved in 1.x still load (checked by decoding a 1.2-format record).
+- [ ] Force-quitting mid-recording recovers the transcript on the next launch (device test).
+- [ ] A phone call pauses and resumes recording (device test).
+- [ ] Unplugging headphones mid-recording keeps captioning (device test).
 
 ---
 

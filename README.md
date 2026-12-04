@@ -51,7 +51,8 @@ EchoAssist/
 ├── App/               Entry point + tab bar (Settings · Recording · Past Recordings)
 ├── Screens/           One file per screen (live recording, past list, individual
 │                      recording, settings, model downloads, onboarding)
-├── Support/           CaptionEngine (speech pipeline), RecordingStore (JSON
+├── Support/           CaptionEngine (speech pipeline), RecordingSession (the
+│                      app-wide mic + live session), RecordingStore (JSON
 │                      persistence), TranscriptSummarizer (Apple Intelligence),
 │                      ModelDownloadCenter, Haptics, shared theme
 ├── Widgets/           Reusable views (recording card, translation widget)

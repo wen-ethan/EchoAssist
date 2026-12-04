@@ -9,9 +9,23 @@ import SwiftUI
 
 @main
 struct EchoAssistApp: App {
+    /// Owned here, above every window, so there is exactly one store and one
+    /// recording session however many windows are open — two windows must
+    /// never run two microphones or write the same file separately.
+    @State private var store: RecordingStore
+    @State private var session: RecordingSession
+
+    init() {
+        let store = RecordingStore()
+        _store = State(initialValue: store)
+        _session = State(initialValue: RecordingSession(store: store))
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .environment(store)
+                .environment(session)
         }
     }
 }
