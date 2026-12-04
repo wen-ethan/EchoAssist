@@ -12,6 +12,8 @@ import SwiftUI
 struct CurrentRecordingScreen: View {
     @Environment(RecordingSession.self) private var session
     @State private var showSavedAlert = false
+    @State private var translationUnavailable: AppLanguage?
+    @AppStorage(LiveTranslationDisplay.key) private var translationDisplay = LiveTranslationDisplay.both
     /// Status and controls in one row under the captions whenever the screen
     /// is landscape. See `onSplitLayoutChange`.
     @State private var usesSplitLayout = false
@@ -188,20 +190,13 @@ struct CurrentRecordingScreen: View {
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
-                    SpeakerTranscriptView(lines: session.lines)
+                    closedLines
 
                     // The growing block: attributed text in black, with the
                     // not-yet-attributed tail appended in a lighter shade so
                     // new speech appears instantly and "solidifies" in place.
                     if let open = session.openBlock {
-                        let speaker = Text("\(open.speaker): ").bold().foregroundStyle(EchoPalette.textPrimary)
-                        let spoken = Text(open.text).foregroundStyle(EchoPalette.textPrimary)
-                        let pending = Text(session.pendingLine.isEmpty ? "" : " \(session.pendingLine)")
-                            .foregroundStyle(.secondary)
-                        Text("\(speaker)\(spoken)\(pending)")
-                            .font(EchoFont.reading(.body))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .fixedSize(horizontal: false, vertical: true)
+                        openBlockView(open)
                     } else if !session.pendingLine.isEmpty {
                         // Heard speech whose speaker isn't decided yet (the
                         // first second of a session).
@@ -218,9 +213,131 @@ struct CurrentRecordingScreen: View {
                 }
             }
             .padding(20)
+            // Room for the translate button, which floats over the bottom.
+            .padding(.bottom, 56)
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
         .background(EchoPalette.fillSecondary, in: EchoCard.shape)
+        .overlay(alignment: .bottomLeading) {
+            liveTranslateButton
+                .padding(12)
+        }
+        .task(id: captionSource.code) {
+            await languages.refreshPairs(from: captionSource.code)
+        }
+        .alert(
+            "Translation Not Downloaded",
+            isPresented: Binding(
+                get: { translationUnavailable != nil },
+                set: { if !$0 { translationUnavailable = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(
+                "Download \(translationUnavailable?.name ?? "the language") in Settings → Languages "
+                    + "to translate captions live."
+            )
+        }
+    }
+
+    // MARK: - Live translation
+
+    private var translator: LiveTranslator { session.translator }
+
+    /// The language captions are in now, or will be when Start is tapped.
+    private var captionSource: AppLanguage {
+        session.isListening ? session.language : languages.recordingLanguage
+    }
+
+    /// Live translation only offers pairs already downloaded, so turning it
+    /// on never stops for a download prompt mid-conversation.
+    private var liveTargets: [AppLanguage] {
+        languages.enabledLanguages.filter {
+            $0 != captionSource
+                && languages.pairStatus(from: captionSource.code, to: $0.code) == .installed
+        }
+    }
+
+    private var liveTranslateButton: some View {
+        TranslationWidget(
+            target: Binding(
+                get: { translator.target },
+                set: { target in
+                    Task {
+                        if await !session.setLiveTranslation(target), let target {
+                            translationUnavailable = target
+                        }
+                    }
+                }
+            ),
+            source: captionSource,
+            targets: liveTargets,
+            display: $translationDisplay
+        )
+    }
+
+    /// Closed blocks, translated per the display setting. A block whose
+    /// translation hasn't landed yet shows in the original meanwhile.
+    @ViewBuilder
+    private var closedLines: some View {
+        if !translator.isActive {
+            SpeakerTranscriptView(lines: session.lines)
+        } else if translationDisplay == .translationOnly {
+            SpeakerTranscriptView(
+                lines: session.lines.map { line in
+                    SpeakerLine(
+                        id: line.id, speaker: line.speaker,
+                        text: translator.translation(ofBlock: line.text) ?? line.text)
+                })
+        } else {
+            VStack(alignment: .leading, spacing: 20) {
+                ForEach(session.lines) { line in
+                    VStack(alignment: .leading, spacing: 6) {
+                        SpeakerTranscriptView(lines: [line])
+                        if let translated = translator.translation(ofBlock: line.text) {
+                            translationText(translated)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func openBlockView(_ open: SpeakerLine) -> some View {
+        let speaker = Text("\(open.speaker): ").bold().foregroundStyle(EchoPalette.textPrimary)
+        let pending = session.pendingLine.isEmpty ? "" : " \(session.pendingLine)"
+        let parts = translator.openBlockParts(open.text)
+        return VStack(alignment: .leading, spacing: 6) {
+            if translator.isActive && translationDisplay == .translationOnly {
+                // Finished sentences in translation; the sentence still
+                // being spoken stays in the original, lighter, until done.
+                let done = Text(parts.translated).foregroundStyle(EchoPalette.textPrimary)
+                let gap = parts.translated.isEmpty || parts.untranslated.isEmpty ? "" : " "
+                let rest = Text("\(gap)\(parts.untranslated)\(pending)").foregroundStyle(.secondary)
+                Text("\(speaker)\(done)\(rest)")
+                    .font(EchoFont.reading(.body))
+            } else {
+                let spoken = Text(open.text).foregroundStyle(EchoPalette.textPrimary)
+                let tail = Text(pending).foregroundStyle(.secondary)
+                Text("\(speaker)\(spoken)\(tail)")
+                    .font(EchoFont.reading(.body))
+                if translator.isActive, !parts.translated.isEmpty {
+                    translationText(parts.translated)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func translationText(_ text: String) -> some View {
+        Text(text)
+            .font(EchoFont.reading(.body))
+            .foregroundStyle(EchoPalette.primary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel("Translation: \(text)")
     }
 
     /// The one primary button, by state: Stop while listening (with Resume

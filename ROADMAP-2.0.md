@@ -247,12 +247,13 @@ This replaces the current Translation page ([TranslationLanguagesScreen.swift](E
 
 ### Interface
 
-- **Picking a language:** a translate button on the recording screen.
-- **Display:** a choice between "Translation only" and "Original + translation", with each translated line under its original.
+- **Picking a language:** the same translate button as the transcript screen, floating on the captions card. It only lists pairs already downloaded; it can be turned on before or during a recording, and carries over to the next recording.
+- **Display:** a choice between "Translation Only" and "Original and Translation" (the default), in the same menu. In "Original and Translation", each translated block sits under its original in the accent color.
+- **Sentences:** `NLTokenizer` splits sentences, so abbreviations like "Dr." don't cut one short. Checked on a Mac for English, Spanish and Mandarin.
 
 ### Saving
 
-Store the live translation in `savedTranslations` so the saved recording opens already translated.
+Store the live translation in `savedTranslations` so the saved recording opens already translated. On Stop, the session waits up to 5 seconds for the last sentences; if any line still isn't translated, nothing is saved and the transcript screen translates it on demand instead.
 
 ### Risks to test
 
@@ -261,8 +262,8 @@ Store the live translation in `savedTranslations` so the saved recording opens a
 
 **Done when:**
 
-- [ ] Translated captions trail the original captions by about 2 seconds or less.
-- [ ] The saved recording opens with the live translation, without translating again.
+- [ ] Translated captions trail the original captions by about 2 seconds or less (device test).
+- [ ] The saved recording opens with the live translation, without translating again (device test).
 
 ---
 

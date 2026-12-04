@@ -24,6 +24,9 @@ struct TranslationWidget: View {
     /// Swaps the translate icon for a spinner and locks the menu while a
     /// translation is in flight, so a second language can't be queued.
     var isTranslating: Bool = false
+    /// For live captions: how translations are laid out, offered in the
+    /// menu while a translation is on.
+    var display: Binding<LiveTranslationDisplay>? = nil
 
     var body: some View {
         if let target {
@@ -48,6 +51,17 @@ struct TranslationWidget: View {
                 ForEach(targets) { option in
                     Text(option.name).tag(AppLanguage?.some(option))
                 }
+            }
+            if targets.isEmpty {
+                Text("Turn on and download languages in Settings → Languages.")
+            }
+            if let display, target != nil {
+                Picker("Show", selection: display) {
+                    ForEach(LiveTranslationDisplay.allCases) { option in
+                        Text(option.label).tag(option)
+                    }
+                }
+                .pickerStyle(.inline)
             }
         } label: {
             if let target {

@@ -62,6 +62,8 @@ final class RecordingSession {
     private(set) var saveCount = 0
     /// The language being captioned, fixed for the length of a recording.
     private(set) var language: AppLanguage = .english
+    /// Translates captions as they're spoken, when turned on.
+    let translator = LiveTranslator()
 
     var hasTranscript: Bool {
         !lines.isEmpty
@@ -178,6 +180,10 @@ final class RecordingSession {
             lines.append(contentsOf: finalBlocks)
             openBlock = nil
             pendingLine = ""
+            if translator.isActive {
+                for block in finalBlocks { translator.blockClosed(block.text) }
+                await translator.waitUntilIdle()
+            }
             saveRecording()
             liveActivity.end()
             isStopping = false
@@ -206,6 +212,30 @@ final class RecordingSession {
             statusMessage = "Couldn't resume captioning: \(error.localizedDescription)"
             LiveActivityController.notifyPausedInBackground()
         }
+    }
+
+    // MARK: - Live translation
+
+    /// Turns live translation on (into `target`) or off. Can be done before
+    /// or during a recording. Returns false if the pair isn't installed.
+    @discardableResult
+    func setLiveTranslation(_ target: AppLanguage?) async -> Bool {
+        guard let target else {
+            translator.stop()
+            return true
+        }
+        let source = isListening ? language : LanguageCenter.shared.recordingLanguage
+        guard target != source else {
+            translator.stop()
+            return false
+        }
+        let started = await translator.start(from: source, to: target)
+        if started, isListening {
+            // Catch up on what's already been said.
+            for line in lines { translator.blockClosed(line.text) }
+            if let openBlock { translator.openBlockChanged(openBlock.text) }
+        }
+        return started
     }
 
     // MARK: - Imports
@@ -265,6 +295,7 @@ final class RecordingSession {
                     self.pendingLine = pending
                     self.lastUpdated = .now
                     if let block {
+                        self.translator.openBlockChanged(block.text)
                         let tail = pending.isEmpty ? "" : " \(pending)"
                         self.liveActivity.captionChanged("\(block.speaker): \(block.text)\(tail)")
                     }
@@ -274,6 +305,7 @@ final class RecordingSession {
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     self.lines.append(block)
+                    self.translator.blockClosed(block.text)
                     self.lastUpdated = .now
                 }
             }
@@ -287,6 +319,15 @@ final class RecordingSession {
                 language == .english ? nil : await LanguageCenter.shared.speechLocale(for: language)
             try await pipeline.resetSession(language: language, speechLocale: speechLocale)
             self.language = language
+            // Live translation carries over between recordings, restarted
+            // for this one's language (and turned off if they now match).
+            if let target = translator.target {
+                var restarted = false
+                if target != language {
+                    restarted = await translator.start(from: language, to: target)
+                }
+                if !restarted { translator.stop() }
+            }
             try configureAudioSession()
             // A previous transcript may still be on screen if Start comes
             // within a few seconds of the last save.
@@ -509,7 +550,7 @@ final class RecordingSession {
         }
 
         let canSummarize = TranscriptSummarizer.isAvailable(forLanguage: language.code)
-        let recording = Recording(
+        var recording = Recording(
             id: recordingID,
             title: Date.now.formatted(date: .numeric, time: .shortened),
             summary: canSummarize
@@ -519,6 +560,14 @@ final class RecordingSession {
             sourceLanguage: language.code,
             duration: listeningDuration
         )
+        // The live translation is saved too, so the recording opens already
+        // translated — but only if every line made it.
+        if let target = translator.target {
+            let translated = lines.compactMap { translator.translation(ofBlock: $0.text) }
+            if translated.count == lines.count {
+                recording.savedTranslations = [target.code: translated]
+            }
+        }
         store.add(recording)
         if canSummarize {
             summarize(recording)
