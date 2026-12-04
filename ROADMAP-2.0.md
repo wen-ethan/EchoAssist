@@ -1,0 +1,303 @@
+# EchoAssist 2.0 — Master Plan
+
+Everything below ships together as **one 2.0 release**. The milestones set the order of work inside that release; none of them ship on their own.
+
+## Ground rules for every feature
+
+- **Everything stays on the device.** Any new model or service runs locally. Audio and text never leave the phone.
+- **Audio is never kept.** That covers imported files too: they're read once, transcribed, then deleted.
+- **Old data keeps working.** Every new field on `Recording` is optional when read back, so `recordings.json` files from 1.x still open.
+- **iOS 26 only.** That's already the minimum, so we can use iOS 26 APIs: SpeechAnalyzer, `TranslationSession(installedSource:target:)` and `BGContinuedProcessingTask`.
+
+## Order of work
+
+| # | Milestone | Depends on | Size |
+|---|---|---|---|
+| 0 | Groundwork: move recording out of the screen; new recording fields | — | M |
+| 1 | Personalization: themes and fonts | — | S–M |
+| 2 | Background recording + Live Activity | 0 | M |
+| 3 | Import audio | 0 | M |
+| 4 | Languages: settings, source language, non-English transcription | 0 | L |
+| 5 | Live translation | 4 | M |
+| 6 | Apple Watch companion | 2 | M–L |
+
+Milestones 0 and 1 can run in parallel. Run the two early tests (4a, the speech model comparison, and the Watch background-start check in Milestone 6) alongside Milestone 0, since their results shape later work.
+
+## Decisions made
+
+| Question | Decision |
+|---|---|
+| Release plan | One 2.0 release. Nothing ships early. |
+| Imported audio files | Thrown away after transcribing. `audioFileName` stays `nil`. |
+| Font scope | Captions, transcripts and summaries only. Menus, Settings and buttons keep the system font. |
+| Summary language | The language the recording is in. When a transcript is shown translated, the summary is translated with it. |
+
+**Why fonts are limited to captions, transcripts and summaries:** that's the text people actually read, so it's where a more readable font helps. Keeping the system font for the interface keeps it consistent with iOS and avoids custom-font layout problems in system parts like menus, alerts and the tab bar. This can be widened later.
+
+**Why summaries use the recording's language:** a Spanish conversation should get a Spanish summary, matching its "None (Spanish)" transcript. The translate menu then handles the summary the same way it handles the transcript, so neither one decides the language for the other.
+
+---
+
+## Milestone 0 — Groundwork
+
+### 0a. Move recording out of the screen
+
+**Problem:** `LiveCaptioner` belongs to `CurrentRecordingScreen` ([CurrentRecordingScreen.swift](EchoAssist/Screens/CurrentRecordingScreen.swift)), and saving happens in that screen's `saveRecording()`. So recording only works while that screen exists. Background recording, the Live Activity's Stop button and the Watch all need to start and stop it from elsewhere.
+
+**Fix:**
+
+- **Shared session:** add a `RecordingSession` that `ContentView` owns next to `RecordingStore` and passes to the screens through the environment. It handles the audio engine, the caption pipeline, saving and the summary request.
+- **Thinner screen:** `CurrentRecordingScreen` just shows the session's state and sends taps to it.
+- **Crash protection:** save a draft to disk every ~30 seconds while recording. If iOS kills the app or someone force-quits it, the next launch recovers the transcript as a recording marked "(recovered)".
+- **Interruptions:** handle phone calls, Siri, and headphones being plugged in or pulled out. The app ignores these today. Pause during a call, resume after it, and add a note to the transcript that recording was paused.
+
+### 0b. New recording fields
+
+In [Recording.swift](EchoAssist/Support/Recording.swift):
+
+```swift
+var sourceLanguage: String                  // language code, e.g. "en"; old recordings read as "en"
+var origin: Origin                          // .live | .imported(fileName: String); old recordings read as .live
+var duration: TimeInterval?
+var savedTranslations: [String: [String]]?  // language code → translated lines (Milestone 5)
+var savedSummaryTranslations: [String: String]?  // language code → translated summary
+```
+
+- **Reading old files:** add a custom decoder that fills in defaults when a field is missing.
+- **Test:** check that a `recordings.json` saved by 1.2 loads correctly.
+
+**Done when:**
+
+- [ ] Recording works the same as 1.2, from the new `RecordingSession`.
+- [ ] Recordings saved in 1.x still load.
+- [ ] Force-quitting mid-recording recovers the transcript on the next launch.
+- [ ] A phone call pauses and resumes recording.
+
+---
+
+## Milestone 1 — Personalization
+
+### Color themes
+
+[Theme.swift](EchoAssist/Support/Theme.swift) is already set up for more themes.
+
+- **Themes:** add cases to `EchoTheme`, for example Blue, Green, Orange, Pink and Graphite.
+- **Colors:** each theme gets a folder in the asset catalog holding the same four colors (Primary, PrimaryFill, Container, Surface), each with a light and a dark version.
+- **Saving the choice:** save the theme in `@AppStorage`. `EchoPalette.theme` changes from the fixed `.purple` to read that setting, and the app root re-renders when it changes.
+- **System controls:** alerts, the search Cancel button and the text cursor take their color from one global accent set at build time. To recolor them, set the window's `tintColor` whenever the theme changes.
+- **Picker:** add a theme picker with color swatches to a new **Settings → Appearance** section. Light/Dark and text size move there too.
+- **Contrast:** every theme must meet WCAG AA contrast for white text on PrimaryFill, in both light and dark mode.
+- **Optional:** alternate app icons to match each theme.
+
+### Fonts
+
+Applies to captions, transcripts and summaries (see Decisions).
+
+- **Options:**
+  - Default, Rounded, Serif and Monospaced, which are system font designs.
+  - **Atkinson Hyperlegible**, which is free under the OFL license and was designed for low-vision readers.
+  - Optionally OpenDyslexic, also OFL.
+- **One helper:** route caption, transcript and summary text through an `EchoFont` helper. Custom fonts must use `Font.custom(_:size:relativeTo:)` so they still scale with text size.
+- **Settings:** add a font picker under Settings → Appearance, with a preview next to the existing text-size preview.
+- **Licenses:** add the bundled fonts' license text to [AcknowledgementsScreen.swift](EchoAssist/Screens/AcknowledgementsScreen.swift).
+
+**Done when:**
+
+- [ ] A theme change shows up everywhere right away, including alerts and the search bar.
+- [ ] Every theme passes the contrast check in light and dark mode.
+- [ ] Every font option scales from the smallest text size to the largest accessibility size without clipping.
+
+---
+
+## Milestone 2 — Background recording + Live Activity
+
+### Background recording
+
+- **Project settings:** turn on the Audio background mode (`UIBackgroundModes = audio`) and set `NSSupportsLiveActivities = YES`.
+- **What already works:** the models run on the CPU and Neural Engine, not the GPU, so iOS lets them keep running in the background. The orange mic dot appears on its own.
+- **Force-quit:** a swipe-away still ends the recording, and nothing can prevent that. The draft saves from 0a mean almost nothing is lost.
+- **Memory:** a background app holding about 800 MB of models is an early target when iOS needs memory. Test long sessions while other apps are running.
+- **Battery:** measure the drain over a one-hour session. Consider a warning when Low Power Mode is on.
+
+### Live Activity
+
+- **New target:** a widget extension with a Live Activity covering the Lock Screen and the Dynamic Island in its compact, expanded and minimal forms.
+- **Timer:** `Text(timerInterval:)` counts up by itself, so the activity needs no updates for the timer.
+- **Stop button:** stops through an App Intent (`LiveActivityIntent`), and the recording saves the same way as when stopped in the app.
+- **Optional:** show the latest caption line in the expanded view, updated at most every few seconds.
+- **Start from anywhere:** add a "Start captioning" control for Control Center and the Action button through `AudioRecordingIntent`. That's Apple's approved way to start recording while the app is in the background, and Milestone 6 may rely on it.
+- **Notifications:** none for a normal recording, since the Live Activity and the mic dot already show it's running. Do post one when iOS stops a recording, for example after an interruption iOS didn't let us resume from.
+
+**Done when:**
+
+- [ ] A 60-minute recording with the screen locked, a phone call in the middle and a Stop from the Lock Screen saves one complete transcript.
+- [ ] Recording can be started from Control Center while the app is closed.
+
+---
+
+## Milestone 3 — Import audio
+
+### Ways to import
+
+- **In the app:** an Import button in Past Recordings that opens a file picker for audio and video files.
+- **Share Extension:** share straight from Voice Memos or Files.
+
+### How it's processed
+
+1. Copy the file into a temporary folder. For video, pull out the audio track.
+2. Convert it to 16 kHz mono with the existing `AudioConverter`.
+3. Run the **batch** speech model (`UnifiedAsrManager` for English, the Milestone 4 model for other languages). It's more accurate than streaming and runs at over 100× real time.
+4. Run the **diarizer over the whole file**, so imported recordings get speaker labels like live ones.
+5. Put the transcript together with the existing `TranscriptAssembler`, then summarize as usual.
+6. Save with `origin: .imported(fileName:)` and `audioFileName: nil`.
+7. **Delete the temporary copy**, whether the import succeeded, failed or was cancelled. Only the original file's name is kept, for display.
+
+### Interface
+
+- **Language:** the import sheet asks what language the recording is in, set to the default speaking language.
+- **Progress:** an in-progress row in Past Recordings ("Transcribing… 42%") that can be cancelled.
+- **Long files:** run long imports as a `BGContinuedProcessingTask`, so they keep going with system progress after the person leaves the app.
+- **Imported icon:** mark imported recordings on [RecordingCard.swift](EchoAssist/Widgets/RecordingCard.swift) with an SF Symbol such as `square.and.arrow.down`, plus an "Imported from *file.m4a*" line on the detail screen. Give the icon a VoiceOver label ("Imported").
+- **Memory:** process long files in chunks so a two-hour file doesn't sit in memory all at once.
+- **Privacy copy:** state that imported files are read once and not kept.
+
+**Done when:**
+
+- [ ] A 30-minute Voice Memo with two people imports with speaker labels and a summary.
+- [ ] The import still finishes if the person leaves the app partway through.
+- [ ] No copy of the audio remains in the app's storage afterwards, including after a cancel or a failure.
+
+---
+
+## Milestone 4 — Languages
+
+### 4a. Test before committing: which speech model handles other languages
+
+The current model, `parakeet-unified-en`, is English-only. Compare these on accuracy, delay, language coverage, download size and word timings (the speaker matching needs timings):
+
+- **Apple SpeechAnalyzer / SpeechTranscriber:** on-device, many languages, downloads managed by iOS, word timings through `.audioTimeRange`.
+- **FluidAudio Nemotron Multilingual:** 9 languages, each a separate download that we manage.
+
+Likely result: keep Parakeet for English and use SpeechTranscriber for other languages, behind one shared `SpeechTranscribing` protocol. The speaker model (Sortformer) doesn't depend on language, so it stays.
+
+### 4b. A combined language manager
+
+Grow [TranslationLanguageCenter.swift](EchoAssist/Support/TranslationLanguageCenter.swift) into a `LanguageCenter` that tracks, for each language:
+
+- **Speech recognition:** whether its assets are installed and whether they can be downloaded.
+- **Translation:** whether each specific source-to-target pair is available, not just each target language.
+- **Enabled list:** the user's chosen languages, saved in `@AppStorage`.
+
+Replace the fixed 7-language `TranslationLanguage` enum with a catalog based on `Locale.Language`, so adding a language means adding an entry rather than writing new code.
+
+### 4c. Settings → Languages
+
+This replaces the current Translation page ([TranslationLanguagesScreen.swift](EchoAssist/Screens/TranslationLanguagesScreen.swift)).
+
+- **Default language:** a "Default speaking language" picker.
+- **Language list:** each language has an on/off toggle and shows whether its transcription and translation downloads are ready.
+- **Enabling:** turning a language on starts the downloads it needs. iOS asks the user to confirm translation downloads.
+- **Deleting:** keep the existing explanation that translation downloads belong to iOS, so the app can't delete them.
+
+### 4d. Recording and transcript screens
+
+- **Before recording:** a language chip next to Start, set to the last language used.
+- **Saving:** each recording stores `sourceLanguage`.
+- **Translate menu** ([TranslationWidget.swift](EchoAssist/Widgets/TranslationWidget.swift)):
+  - The first item is **"None (English)"**, or whatever the recording's language is, and it shows the original text.
+  - Only enabled languages appear, and the recording's own language is left out.
+  - Pairs iOS can't translate are hidden.
+- **Summaries:** written in the recording's language. If Apple's on-device model (`SystemLanguageModel`) doesn't support that language, fall back to a snippet of the transcript. When a translation is selected, translate the summary too and cache it in `savedSummaryTranslations`.
+- **Copy to update:**
+  - the "Captions are English" text on the Languages screen
+  - onboarding
+  - [README.md](README.md)
+  - the privacy page ([docs/privacy.html](docs/privacy.html) and [PrivacyPolicyScreen.swift](EchoAssist/Screens/PrivacyPolicyScreen.swift))
+
+**Done when:**
+
+- [ ] A Spanish conversation captions live in Spanish with speaker labels.
+- [ ] It saves as "None (Spanish)" with a Spanish summary.
+- [ ] It can be translated to English (summary included) but not to Spanish.
+- [ ] Recordings from 1.x show as "None (English)".
+
+---
+
+## Milestone 5 — Live translation
+
+### How it works
+
+- **Session:** use `TranslationSession(installedSource:target:)`, new in iOS 26. It doesn't need a view, so it can live inside `RecordingSession`.
+- **Downloads:** live translation only offers language pairs that are already installed, so no download prompt can appear mid-conversation.
+- **Translate by sentence:** a monologue stays one growing caption block, so waiting for the block to close would lag far behind. Split the open block at sentence-ending punctuation and translate each finished sentence. The unfinished tail shows in the original language in a lighter shade, then switches once translated.
+
+### Interface
+
+- **Picking a language:** a translate button on the recording screen.
+- **Display:** a choice between "Translation only" and "Original + translation", with each translated line under its original.
+
+### Saving
+
+Store the live translation in `savedTranslations` so the saved recording opens already translated.
+
+### Risks to test
+
+- Whether translation keeps running in the background.
+- Whether the speech model and translation compete for the Neural Engine on the oldest supported iPhone.
+
+**Done when:**
+
+- [ ] Translated captions trail the original captions by about 2 seconds or less.
+- [ ] The saved recording opens with the live translation, without translating again.
+
+---
+
+## Milestone 6 — Apple Watch companion
+
+### Approach
+
+The phone does all the processing; the Watch shows the results and controls recording. New watchOS 26 target, with the two devices talking through WatchConnectivity.
+
+### Features
+
+- **Start/Stop** and an elapsed-time counter.
+- **Live captions:** the last few lines, in large text, with each speaker in a different color.
+- **Speaker-change taps** on the wrist, following the existing haptics setting.
+- **Smart Stack widget or complication** to start captioning quickly.
+- **Optional:** a read-only list of recent recordings with their summaries.
+
+### Data
+
+Send caption changes rather than whole transcripts, at most 2–4 times per second.
+
+### Test first
+
+iOS normally doesn't let an app start the mic from the background. Starting from the Watch while the phone is in a pocket may only work through the `AudioRecordingIntent` approach from Milestone 2. If it doesn't, the Watch can control and display a recording but can't start one unless the phone app is open. Run this test before designing the Watch screens.
+
+### Not planned
+
+Using the Watch's own mic, or running models on the Watch. The models are about 800 MB and too heavy for it.
+
+**Done when:**
+
+- [ ] Captions show on the Watch within about a second of showing on the phone.
+- [ ] Recording can be stopped from the Watch, and started from it if the early test allows.
+- [ ] Speaker-change taps arrive on the wrist.
+
+---
+
+## Across all milestones
+
+- **Testing:**
+  - loading 1.x recordings
+  - one-hour background sessions
+  - interruptions
+  - low storage while models download
+  - performance on the oldest supported iPhone
+- **Accessibility:**
+  - VoiceOver labels for every new icon and control
+  - the Live Activity and Watch screens at large text sizes
+  - contrast for every theme
+- **Privacy:** update the policy page, the privacy manifest ([PrivacyInfo.xcprivacy](EchoAssist/PrivacyInfo.xcprivacy)) and the App Store text to cover background mic use and imported files.
+- **Onboarding:** add pages for languages, import, live translation and the Watch.
+- **README:** update the feature list and the speech pipeline section for the new models.
