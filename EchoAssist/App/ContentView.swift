@@ -8,6 +8,8 @@
 import SwiftUI
 
 struct ContentView: View {
+    @Environment(ImportCenter.self) private var imports
+
     private enum AppTab {
         case settings, recording, pastRecordings
     }
@@ -35,6 +37,12 @@ struct ContentView: View {
             }
         }
         .tint(EchoPalette.primary)
+        // An audio or video file shared from another app's share sheet:
+        // imported from Past Recordings, where imports live.
+        .onOpenURL { url in
+            imports.receiveShared(url)
+            selectedTab = .pastRecordings
+        }
         .onAppear {
             if !hasSeenOnboarding {
                 showOnboarding = true

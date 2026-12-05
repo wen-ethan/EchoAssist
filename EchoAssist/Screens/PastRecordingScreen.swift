@@ -83,6 +83,13 @@ struct PastRecordingScreen: View {
         // background showing above it. Fill that strip with the surface too.
         .background(EchoPalette.surface.ignoresSafeArea())
         .onSplitLayoutChange($usesSplitLayout)
+        // A file shared from another app: same language question and import
+        // as one picked with the Import button.
+        .onChange(of: imports.sharedFile, initial: true) { _, url in
+            guard let url else { return }
+            imports.sharedFile = nil
+            chooseLanguage(for: url)
+        }
         .onChange(of: store.recordings) {
             // The detail deleted its recording. Pushed, it pops itself; side
             // by side there's nothing to pop, so fall back to the empty state.
@@ -135,7 +142,14 @@ struct PastRecordingScreen: View {
             "What language is the recording in?",
             isPresented: Binding(
                 get: { fileAwaitingLanguage != nil },
-                set: { if !$0 { fileAwaitingLanguage = nil } }
+                set: {
+                    // Dismissed without a choice: a shared file's Inbox
+                    // copy isn't needed.
+                    if !$0, let url = fileAwaitingLanguage {
+                        ImportCenter.discardIfShared(url)
+                        fileAwaitingLanguage = nil
+                    }
+                }
             ),
             titleVisibility: .visible
         ) {
@@ -148,6 +162,7 @@ struct PastRecordingScreen: View {
                 }
             }
             Button("Cancel", role: .cancel) {
+                if let url = fileAwaitingLanguage { ImportCenter.discardIfShared(url) }
                 fileAwaitingLanguage = nil
             }
         }

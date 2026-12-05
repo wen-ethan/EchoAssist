@@ -35,6 +35,10 @@ final class ImportCenter {
     private(set) var current: Job?
     /// Why the last import failed, until it's shown.
     var errorMessage: String?
+    /// A file shared into EchoAssist from another app (Voice Memos, Files…),
+    /// waiting for the Past Recordings screen to ask its language and
+    /// import it.
+    var sharedFile: URL?
 
     private let store: RecordingStore
     private let session: RecordingSession
@@ -71,6 +75,31 @@ final class ImportCenter {
         task?.cancel()
     }
 
+    /// Takes a file another app shared with EchoAssist through the share
+    /// sheet.
+    func receiveShared(_ url: URL) {
+        guard url.isFileURL else { return }
+        guard canImport else {
+            errorMessage =
+                session.isListening
+                ? RecordingSession.PipelineBusy.recording.localizedDescription
+                : "Another file is still importing. Share this one again once it's done."
+            Self.discardIfShared(url)
+            return
+        }
+        sharedFile = url
+    }
+
+    /// iOS hands a shared file over as a copy in the app's Inbox folder,
+    /// which the app is expected to clean up. Anything else (a file picked
+    /// with the importer) is left alone.
+    static func discardIfShared(_ url: URL) {
+        let container = URL(fileURLWithPath: NSHomeDirectory()).standardizedFileURL.path
+        let path = url.standardizedFileURL.path
+        guard path.hasPrefix(container), path.contains("/Inbox/") else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+
     // MARK: - Work
 
     private func run(_ source: URL, language: AppLanguage) async {
@@ -80,6 +109,7 @@ final class ImportCenter {
         var succeeded = false
         defer {
             try? FileManager.default.removeItem(at: workFolder)
+            Self.discardIfShared(source)
             finishBackgroundTask(success: succeeded)
             current = nil
             task = nil
