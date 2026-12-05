@@ -23,31 +23,36 @@ struct RecordingLiveActivity: Widget {
         } dynamicIsland: { context in
             let accent = theme(context).primary
             return DynamicIsland {
+                // Icon and timer in the corners, the title on one line in
+                // the middle, and the latest words with Stop beneath — the
+                // corner regions are too narrow for a label.
                 DynamicIslandExpandedRegion(.leading) {
-                    Label {
-                        Text(isPaused(context) ? "Paused" : "Captioning")
-                    } icon: {
-                        StatusIcon(isPaused: isPaused(context), accent: accent)
-                    }
-                    .font(.headline)
-                    .padding(.leading, 4)
+                    StatusIcon(isPaused: isPaused(context), accent: accent)
+                        .font(.system(size: 30))
+                        .padding(.leading, 6)
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     ElapsedTime(state: context.state)
+                        .font(.title3.weight(.semibold))
+                        .padding(.trailing, 6)
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    Text(isPaused(context) ? "Captions paused" : "Live captions")
                         .font(.headline)
-                        .padding(.trailing, 4)
+                        .lineLimit(1)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        if let caption = context.state.latestCaption {
-                            Text(caption)
-                                .font(.callout)
-                                .lineLimit(3)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
+                    HStack(alignment: .center, spacing: 12) {
+                        Text(context.state.latestCaption ?? (isPaused(context) ? "Paused" : "Listening…"))
+                            .font(.callout)
+                            .foregroundStyle(
+                                context.state.latestCaption == nil ? .secondary : .primary)
+                            .lineLimit(2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         StopButton()
                     }
-                    .padding(.horizontal, 4)
+                    .padding(.horizontal, 6)
+                    .padding(.top, 4)
                 }
             } compactLeading: {
                 StatusIcon(isPaused: isPaused(context), accent: accent)
