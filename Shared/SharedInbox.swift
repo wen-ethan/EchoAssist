@@ -42,20 +42,33 @@ nonisolated enum SharedInbox {
                 options: .skipsHiddenFiles)) ?? []
         let sorted = holders.sorted { creationDate($0) < creationDate($1) }
         for holder in sorted {
-            defer { try? fileManager.removeItem(at: holder) }
             guard
                 let file = try? fileManager.contentsOfDirectory(
                     at: holder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles
                 ).first
-            else { continue }
+            else {
+                // Empty: the extension is still copying, or was stopped
+                // mid-copy long enough ago to clear away.
+                if creationDate(holder) < .now.addingTimeInterval(-600) {
+                    try? fileManager.removeItem(at: holder)
+                }
+                continue
+            }
+            // Each file gets its own folder here too, so a pickup never
+            // replaces a file that's still waiting for its language.
+            let target = destination
+                .appendingPathComponent(UUID().uuidString, isDirectory: true)
+                .appendingPathComponent(file.lastPathComponent)
             do {
-                try fileManager.createDirectory(at: destination, withIntermediateDirectories: true)
-                let target = destination.appendingPathComponent(file.lastPathComponent)
-                try? fileManager.removeItem(at: target)
+                try fileManager.createDirectory(
+                    at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try fileManager.moveItem(at: file, to: target)
+                try? fileManager.removeItem(at: holder)
                 return target
             } catch {
-                continue
+                // Left in place to try again next time, not thrown away.
+                print("SharedInbox: couldn't take \(file.lastPathComponent) — \(error)")
+                return nil
             }
         }
         return nil

@@ -96,20 +96,34 @@ final class ImportCenter {
     @discardableResult
     func receiveFromShareExtension() -> Bool {
         guard canImport, sharedFile == nil else { return false }
-        let inbox = URL.documentsDirectory.appendingPathComponent("Inbox", isDirectory: true)
-        guard let url = SharedInbox.takeOldest(into: inbox) else { return false }
+        guard let url = SharedInbox.takeOldest(into: Self.pickupFolder) else { return false }
         sharedFile = url
         return true
     }
 
-    /// iOS hands a shared file over as a copy in the app's Inbox folder,
-    /// which the app is expected to clean up. Anything else (a file picked
-    /// with the importer) is left alone.
+    /// Where files from the share extension are moved to while they wait
+    /// for their language. Not Documents/Inbox: iOS owns that one and apps
+    /// can't write into it.
+    private static var pickupFolder: URL {
+        FileManager.default.temporaryDirectory
+            .appendingPathComponent("Shared Imports", isDirectory: true)
+    }
+
+    /// Shared files are copies the app is expected to clean up: iOS hands
+    /// one from Files over in the app's Inbox folder, and the share
+    /// extension's end up in `pickupFolder`, each in a folder of its own.
+    /// Anything else (a file picked with the importer) is left alone.
     static func discardIfShared(_ url: URL) {
-        let container = URL(fileURLWithPath: NSHomeDirectory()).standardizedFileURL.path
-        let path = url.standardizedFileURL.path
+        let fileManager = FileManager.default
+        let path = url.resolvingSymlinksInPath().path
+        let pickup = pickupFolder.resolvingSymlinksInPath().path + "/"
+        if path.hasPrefix(pickup) {
+            try? fileManager.removeItem(at: url.deletingLastPathComponent())
+            return
+        }
+        let container = URL(fileURLWithPath: NSHomeDirectory()).resolvingSymlinksInPath().path
         guard path.hasPrefix(container), path.contains("/Inbox/") else { return }
-        try? FileManager.default.removeItem(at: url)
+        try? fileManager.removeItem(at: url)
     }
 
     // MARK: - Work
