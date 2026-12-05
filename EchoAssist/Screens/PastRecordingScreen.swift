@@ -168,22 +168,6 @@ struct PastRecordingScreen: View {
                 }
             }
         }
-        .confirmationDialog(
-            "Delete this recording?",
-            isPresented: Binding(
-                get: { pendingDelete != nil },
-                set: { if !$0 { pendingDelete = nil } }
-            ),
-            titleVisibility: .visible,
-            presenting: pendingDelete
-        ) { recording in
-            Button("Delete", role: .destructive) {
-                store.delete(recording)
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { recording in
-            Text("“\(recording.title)” and its transcript will be removed from this iPhone.")
-        }
         .alert(
             "Import Failed",
             isPresented: Binding(
@@ -269,6 +253,22 @@ struct PastRecordingScreen: View {
             } label: {
                 Label("Delete", systemImage: "trash")
             }
+        }
+        // On the row, so the confirmation points at the card being deleted.
+        .confirmationDialog(
+            "Delete this recording?",
+            isPresented: Binding(
+                get: { pendingDelete?.id == recording.id },
+                set: { if !$0 { pendingDelete = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Delete", role: .destructive) {
+                store.delete(recording)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("“\(recording.title)” and its transcript will be removed from this iPhone.")
         }
         .listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets(top: 7, leading: 24, bottom: 7, trailing: 24))

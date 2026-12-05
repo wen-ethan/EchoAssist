@@ -203,6 +203,21 @@ struct IndividualRecordingScreen: View {
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
+                // Attached to the button it came from, so the confirmation
+                // points at the ⋯ menu instead of floating at the bottom.
+                .confirmationDialog(
+                    "Delete this recording?",
+                    isPresented: $isConfirmingDelete,
+                    titleVisibility: .visible
+                ) {
+                    Button("Delete", role: .destructive) {
+                        store.delete(recording)
+                        dismiss()
+                    }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("“\(recording.title)” and its transcript will be removed from this iPhone.")
+                }
             }
         }
         .alert("Rename Recording", isPresented: $isRenaming) {
@@ -214,17 +229,6 @@ struct IndividualRecordingScreen: View {
                 recording.title = trimmed
                 store.update(recording)
             }
-        }
-        .confirmationDialog(
-            "Delete this recording?",
-            isPresented: $isConfirmingDelete,
-            titleVisibility: .visible
-        ) {
-            Button("Delete", role: .destructive) {
-                store.delete(recording)
-                dismiss()
-            }
-            Button("Cancel", role: .cancel) {}
         }
         .sheet(isPresented: $isRenamingSpeakers) {
             SpeakerRenameSheet(speakers: speakers, onSave: renameSpeakers)
