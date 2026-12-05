@@ -32,16 +32,13 @@ struct TranslationWidget: View {
     enum Style {
         /// A Liquid Glass button, floating over a transcript.
         case glass
-        /// A small capsule matching the captions-language chip, for a row
-        /// of controls.
+        /// A small glass pill matching the captions-language chip, for a
+        /// row of controls.
         case chip
     }
 
     var body: some View {
-        if style == .chip {
-            menu
-                .accessibilityValue(target?.name ?? "Original, \(source.name)")
-        } else if let target {
+        if let target {
             menu
                 .menuStyle(.button)
                 .buttonStyle(.glassProminent)
@@ -108,13 +105,14 @@ struct TranslationWidget: View {
         .allowsHitTesting(!isTranslating)
     }
 
-    /// Accent-filled while translating, quiet while off. Off, it takes the
-    /// page color, since it sits on a card.
+    /// The glass button styles above supply the pill; this is only what's
+    /// inside it.
     private var chipLabel: some View {
         HStack(spacing: 4) {
             if isTranslating {
                 ProgressView()
                     .controlSize(.mini)
+                    .tint(.white)
             } else {
                 Image(systemName: "translate")
             }
@@ -123,10 +121,6 @@ struct TranslationWidget: View {
             }
         }
         .font(.system(.subheadline, weight: .semibold))
-        .foregroundStyle(target == nil ? Color.secondary : EchoPalette.primary)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(target == nil ? EchoPalette.surface : EchoPalette.accentContainer, in: Capsule())
     }
 }
 

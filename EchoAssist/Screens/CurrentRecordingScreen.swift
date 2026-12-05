@@ -105,6 +105,8 @@ struct CurrentRecordingScreen: View {
                 captionOptions
             }
         }
+        // Full width like the captions card, even when the chips wrap.
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .background(EchoPalette.fillSecondary, in: EchoCard.shape)
     }
@@ -173,10 +175,9 @@ struct CurrentRecordingScreen: View {
             }
             .font(.system(.subheadline, weight: .semibold))
             .foregroundStyle(EchoPalette.primary)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 8)
-            .background(EchoPalette.accentContainer, in: Capsule())
         }
+        .menuStyle(.button)
+        .buttonStyle(.glass)
         .disabled(session.isListening || session.isPreparingModels)
         .accessibilityLabel("Captions language")
         .accessibilityValue(current.name)
