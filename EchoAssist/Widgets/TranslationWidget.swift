@@ -108,7 +108,8 @@ struct TranslationWidget: View {
         .allowsHitTesting(!isTranslating)
     }
 
-    /// Accent-filled while translating, quiet while off.
+    /// Accent-filled while translating, quiet while off. Off, it takes the
+    /// page color, since it sits on a card.
     private var chipLabel: some View {
         HStack(spacing: 4) {
             if isTranslating {
@@ -125,7 +126,7 @@ struct TranslationWidget: View {
         .foregroundStyle(target == nil ? Color.secondary : EchoPalette.primary)
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(target == nil ? EchoPalette.fillSecondary : EchoPalette.accentContainer, in: Capsule())
+        .background(target == nil ? EchoPalette.surface : EchoPalette.accentContainer, in: Capsule())
     }
 }
 

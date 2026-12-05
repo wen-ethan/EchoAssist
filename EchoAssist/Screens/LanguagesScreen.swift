@@ -27,9 +27,11 @@ struct LanguagesScreen: View {
     var body: some View {
         List {
             speakingSection
-            languagesSection
+            enabledSection
+            otherSection
         }
         .listStyle(.insetGrouped)
+        .animation(.default, value: center.enabledCodes)
         .scrollContentBackground(.hidden)
         .background(EchoPalette.surface.ignoresSafeArea())
         .navigationTitle("Languages")
@@ -78,44 +80,38 @@ struct LanguagesScreen: View {
         .listRowBackground(EchoPalette.fillSecondary)
     }
 
-    // MARK: - Language list
+    // MARK: - Language lists
 
-    private var languagesSection: some View {
+    /// The languages in use, with what each still needs. Turning one off
+    /// moves it down to `otherSection`.
+    private var enabledSection: some View {
         Section {
-            ForEach(AppLanguage.catalog) { language in
+            ForEach(center.enabledLanguages) { language in
                 LanguageRow(
                     language: language,
                     isDefault: language.code == center.defaultLanguageCode,
                     isPreparingTranslation: activeTranslation == language,
+                    showsStatus: true,
                     isEnabled: enabledBinding(for: language)
                 )
             }
-        } header: {
-            Text(
-                "Turn on the languages you speak or read. They're offered when you record, "
-                    + "import and translate. Captions and translation run on your phone, so "
-                    + "nothing is uploaded."
-            )
-            .textCase(nil)
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            .padding(.bottom, 4)
-        } footer: {
-            VStack(alignment: .leading, spacing: 16) {
-                if hasMissingDownloads && activeTranslation == nil {
-                    Button {
-                        downloadMissing()
-                    } label: {
-                        Label("Download for Turned-On Languages", systemImage: "arrow.down.circle.fill")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .controlSize(.large)
-                    .tint(EchoPalette.primaryFill)
 
+            if hasMissingDownloads && activeTranslation == nil {
+                Button {
+                    downloadMissing()
+                } label: {
+                    Label("Download Missing Languages", systemImage: "arrow.down.circle")
+                        .foregroundStyle(EchoPalette.primary)
+                }
+            }
+        } header: {
+            Text("Turned On")
+        } footer: {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Offered when you record, import and translate. Everything runs on your iPhone.")
+                if hasMissingDownloads && activeTranslation == nil {
                     Text("iOS asks you to confirm each translation language before it downloads.")
                 }
-
                 if center.hasCaptionLimitReached {
                     Text(
                         "iOS lets EchoAssist keep captions in up to "
@@ -124,14 +120,29 @@ struct LanguagesScreen: View {
                             + "affected."
                     )
                 }
+            }
+        }
+        .listRowBackground(EchoPalette.fillSecondary)
+    }
 
-                Text(
-                    "Language downloads belong to iOS and are shared with other apps, so "
-                        + "EchoAssist can't delete them. Translation languages can be removed in "
-                        + "Settings → Apps → Translate → Downloaded Languages."
+    private var otherSection: some View {
+        Section {
+            ForEach(AppLanguage.catalog.filter { !center.enabledCodes.contains($0.code) }) { language in
+                LanguageRow(
+                    language: language,
+                    isDefault: false,
+                    isPreparingTranslation: false,
+                    showsStatus: false,
+                    isEnabled: enabledBinding(for: language)
                 )
             }
-            .padding(.top, 8)
+        } header: {
+            Text("More Languages")
+        } footer: {
+            Text(
+                "Language downloads belong to iOS and are shared with other apps. Translation "
+                    + "languages can be removed in Settings → Apps → Translate."
+            )
         }
         .listRowBackground(EchoPalette.fillSecondary)
     }
@@ -224,23 +235,28 @@ struct LanguagesScreen: View {
     }
 }
 
-/// One language: its name, what's ready for it, and its on/off switch.
+/// One language: its name, its on/off switch, and — once it's on — a short
+/// line saying what it still needs. Only problems are named; a language
+/// with nothing left to do just says it's ready.
 private struct LanguageRow: View {
     let language: AppLanguage
     let isDefault: Bool
     let isPreparingTranslation: Bool
+    let showsStatus: Bool
     @Binding var isEnabled: Bool
 
     private let center = LanguageCenter.shared
 
     var body: some View {
         Toggle(isOn: $isEnabled) {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(language.name)
                     .foregroundStyle(EchoPalette.textPrimary)
-                Text(statusLine)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                if showsStatus {
+                    Text(statusLine)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .tint(EchoPalette.primary)
@@ -248,32 +264,42 @@ private struct LanguageRow: View {
     }
 
     private var statusLine: String {
-        let captions: String
-        switch center.speechStatus(for: language) {
-        case .installed: captions = "Captions ready"
-        case .downloading: captions = "Captions downloading…"
-        case .downloadable: captions = "Captions need a download"
-        case .unsupported: captions = "No captions on this device"
-        case .limitReached: captions = "Caption limit reached"
-        case .unknown: captions = "Checking…"
-        }
+        var parts: [String] = []
+        if isDefault { parts.append("Your language") }
 
-        if isDefault {
-            return "Your language · \(captions)"
-        }
-        let translation: String
-        if isPreparingTranslation {
-            translation = "Translation downloading…"
+        let captions = center.speechStatus(for: language)
+        // The default language is the source, so it has no translation of
+        // its own to report.
+        let translation: LanguageCenter.Status =
+            isDefault ? .installed : (isPreparingTranslation ? .downloading : center.translationStatus(for: language))
+
+        if captions == .unknown || translation == .unknown {
+            parts.append("Checking…")
+        } else if captions == .downloading || translation == .downloading {
+            parts.append("Downloading…")
         } else {
-            switch center.translationStatus(for: language) {
-            case .installed: translation = "Translation ready"
-            case .downloading: translation = "Translation downloading…"
-            case .downloadable: translation = "Translation needs a download"
-            case .unsupported, .limitReached: translation = "No translation"
-            case .unknown: translation = "Checking…"
+            let captionsOK = captions == .installed
+            let translationOK = translation == .installed
+            switch (captions, translation) {
+            case _ where captionsOK && translationOK:
+                parts.append("Ready")
+            case (.unsupported, _) where translationOK:
+                parts.append("Translation only")
+            case (.limitReached, _) where translationOK:
+                parts.append("Translation only · Caption limit reached")
+            default:
+                if captions == .downloadable || translation == .downloadable {
+                    parts.append("Needs a download")
+                }
+                if captions == .limitReached { parts.append("Caption limit reached") }
+                if captions == .unsupported && translation == .unsupported {
+                    parts.append("Not available on this device")
+                } else if translation == .unsupported {
+                    parts.append("No translation")
+                }
             }
         }
-        return "\(captions) · \(translation)"
+        return parts.joined(separator: " · ")
     }
 }
 

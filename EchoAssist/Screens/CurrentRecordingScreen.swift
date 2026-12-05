@@ -88,8 +88,8 @@ struct CurrentRecordingScreen: View {
 
     /// One slim line above the captions: what's happening (with the elapsed
     /// time while recording) on the left, and the two choices that shape the
-    /// captions — their language and a live translation — on the right. No
-    /// card behind it, so the captions are the only thing boxed on screen.
+    /// captions — their language and a live translation — on the right, in a
+    /// card, the same as the captions below.
     private var header: some View {
         // Side by side when it fits; on a narrow phone, with a long status
         // or at large text sizes, the chips move under the status instead
@@ -105,7 +105,8 @@ struct CurrentRecordingScreen: View {
                 captionOptions
             }
         }
-        .padding(.horizontal, 4)
+        .padding(14)
+        .background(EchoPalette.fillSecondary, in: EchoCard.shape)
     }
 
     private var statusLine: some View {
