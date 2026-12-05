@@ -284,21 +284,25 @@ struct IndividualRecordingScreen: View {
                     .foregroundStyle(EchoPalette.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
-                Text(detailsSubtitle)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                // Drops details from the end instead of cutting one off
+                // mid-word when the pill leaves less room.
+                ViewThatFits(in: .horizontal) {
+                    ForEach(subtitleCandidates, id: \.self) { Text($0) }
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
             }
             .accessibilityElement(children: .combine)
         }
     }
 
     /// Time, length and source, or what's happening while a translation
-    /// runs.
-    private var detailsSubtitle: String {
+    /// runs — longest first, each one a detail shorter, ending with the
+    /// time alone.
+    private var subtitleCandidates: [String] {
         if isTranslating, let target {
-            return "Translating to \(target.name)…"
+            return ["Translating to \(target.name)…", "Translating…"]
         }
         var parts = [recording.date.formatted(date: .omitted, time: .shortened)]
         if let duration = recording.duration, duration >= 1 {
@@ -311,7 +315,9 @@ struct IndividualRecordingScreen: View {
         } else {
             parts.append(sourceLanguage.name)
         }
-        return parts.joined(separator: " · ")
+        return (1...parts.count).reversed().map {
+            parts.prefix($0).joined(separator: " · ")
+        }
     }
 
     private var translateChip: some View {

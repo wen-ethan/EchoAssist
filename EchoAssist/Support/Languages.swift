@@ -151,6 +151,17 @@ final class LanguageCenter {
     private var reservedSpeechKeys: Set<String> = []
 
     private let availability = LanguageAvailability()
+    /// The same check for iOS's low-latency translation model (iOS 26.4+),
+    /// which live captions use when it's there.
+    private let fastAvailability: LanguageAvailability? = {
+        if #available(iOS 26.4, *) {
+            return LanguageAvailability(preferredStrategy: .lowLatency)
+        }
+        return nil
+    }()
+    /// Languages whose low-latency model is downloaded, from
+    /// `defaultLanguageCode`.
+    private(set) var fastTranslationCodes: Set<String> = []
 
     private init() {
         let stored = defaults.stringArray(forKey: Keys.enabled).map(Set.init) ?? Self.initiallyEnabled
@@ -174,6 +185,15 @@ final class LanguageCenter {
     func translationStatus(for language: AppLanguage) -> Status {
         translationStatuses[language.code] ?? .unknown
     }
+
+    /// Whether live captions can translate into this language with the
+    /// low-latency model, rather than the standard one.
+    func hasFastTranslation(for language: AppLanguage) -> Bool {
+        fastTranslationCodes.contains(language.code)
+    }
+
+    /// Whether this iOS has the low-latency model at all.
+    var supportsFastTranslation: Bool { fastAvailability != nil }
 
     /// Enabled languages with captions ready — what a recording or an import
     /// can be in.
@@ -223,6 +243,7 @@ final class LanguageCenter {
                 language.code == source.code
                 ? .installed
                 : await lookUpTranslation(from: source, to: language)
+            await lookUpFastTranslation(from: source, to: language)
         }
     }
 
@@ -240,6 +261,7 @@ final class LanguageCenter {
     func refreshTranslation(_ language: AppLanguage) async {
         let source = AppLanguage.with(code: defaultLanguageCode) ?? .english
         translationStatuses[language.code] = await lookUpTranslation(from: source, to: language)
+        await lookUpFastTranslation(from: source, to: language)
     }
 
     /// Looks up every pair from `source` to an enabled language, for the
@@ -315,6 +337,20 @@ final class LanguageCenter {
         }
         pairStatuses["\(source.code)>\(target.code)"] = mapped
         return mapped
+    }
+
+    private func lookUpFastTranslation(from source: AppLanguage, to target: AppLanguage) async {
+        guard let fastAvailability, source != target else {
+            fastTranslationCodes.remove(target.code)
+            return
+        }
+        let status = await fastAvailability.status(
+            from: source.translationLanguage, to: target.translationLanguage)
+        if status == .installed {
+            fastTranslationCodes.insert(target.code)
+        } else {
+            fastTranslationCodes.remove(target.code)
+        }
     }
 
     // MARK: - Downloads

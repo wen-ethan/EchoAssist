@@ -112,6 +112,13 @@ struct LanguagesScreen: View {
                 if hasMissingDownloads && activeTranslation == nil {
                     Text("iOS asks you to confirm each translation language before it downloads.")
                 }
+                if center.supportsFastTranslation {
+                    Text(
+                        "Languages marked Low-latency translation have iOS's faster model, which "
+                            + "keeps live translation closer to the speaker. The others use the "
+                            + "standard model, which can trail a little behind."
+                    )
+                }
                 if center.hasCaptionLimitReached {
                     Text(
                         "iOS lets EchoAssist keep captions in up to "
@@ -283,8 +290,14 @@ private struct LanguageRow: View {
             switch (captions, translation) {
             case _ where captionsOK && translationOK:
                 parts.append("Ready")
+                if center.hasFastTranslation(for: language) {
+                    parts.append("Low-latency translation")
+                }
             case (.unsupported, _) where translationOK:
                 parts.append("Translation only")
+                if center.hasFastTranslation(for: language) {
+                    parts.append("Low-latency")
+                }
             case (.limitReached, _) where translationOK:
                 parts.append("Translation only · Caption limit reached")
             default:

@@ -119,13 +119,22 @@ struct CurrentRecordingScreen: View {
                         .font(.headline.monospacedDigit())
                         .foregroundStyle(EchoPalette.textPrimary)
                 }
-                Text(headerStatus)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                // The full status when it fits, a one-word version when
+                // the chips leave less room, and nothing — just the icon —
+                // rather than a cut-off "Ready to…".
+                ViewThatFits(in: .horizontal) {
+                    Text(headerStatus)
+                    if let short = shortStatus, short != headerStatus {
+                        Text(short)
+                    }
+                    Color.clear.frame(width: 0, height: 0)
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
             }
             .accessibilityElement(children: .combine)
+            .accessibilityValue(headerStatus)
         }
     }
 
@@ -204,6 +213,24 @@ struct CurrentRecordingScreen: View {
             return "Speech models needed"
         }
         return session.statusMessage
+    }
+
+    /// A short form of `headerStatus` for a narrow header.
+    private var shortStatus: String? {
+        let status = headerStatus
+        let forms: [(match: String, short: String)] = [
+            ("Ready", "Ready"),
+            ("Paused", "Paused"),
+            ("Preparing", "Preparing…"),
+            ("Downloading", "Downloading…"),
+            ("models needed", "Models needed"),
+            ("Finishing", "Finishing…"),
+            ("Saved", "Saved"),
+            ("Microphone access", "Mic off"),
+            ("microphone changed", "Paused"),
+            ("Could", "Error"),
+        ]
+        return forms.first { status.localizedCaseInsensitiveContains($0.match) }?.short
     }
 
     private var hasAnyCaption: Bool {
