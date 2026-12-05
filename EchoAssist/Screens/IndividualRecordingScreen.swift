@@ -31,13 +31,6 @@ struct IndividualRecordingScreen: View {
         _recording = State(initialValue: recording)
     }
 
-    /// Plain-text export of the recording: title, summary, and full transcript.
-    private var exportText: String {
-        var lines = [recording.title, "", recording.summary, ""]
-        lines += recording.transcript.map { "\($0.speaker): \($0.text)" }
-        return lines.joined(separator: "\n")
-    }
-
     private let languages = LanguageCenter.shared
 
     private var sourceLanguage: AppLanguage {
@@ -118,6 +111,12 @@ struct IndividualRecordingScreen: View {
                 matchNavigator
             }
         }
+        .onChange(of: store.recording(id: recording.id)) { _, saved in
+            // Picks up changes made elsewhere — a rename from the list's
+            // swipe actions while this is open beside it — so the next save
+            // here doesn't put the old title back.
+            if let saved, saved != recording { recording = saved }
+        }
         .task {
             // Which pairs iOS can translate, so the menu hides the rest.
             await languages.refreshPairs(from: recording.sourceLanguage)
@@ -164,7 +163,7 @@ struct IndividualRecordingScreen: View {
             // down in the menu.
             ToolbarItem(placement: .topBarTrailing) {
                 ShareLink(
-                    item: exportText,
+                    item: recording.exportText,
                     preview: SharePreview(recording.title)
                 ) {
                     Image(systemName: "square.and.arrow.up")

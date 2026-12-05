@@ -32,6 +32,10 @@ struct PastRecordingScreen: View {
     /// List and recording side by side, rather than the recording pushed over
     /// the list. See `onSplitLayoutChange`.
     @State private var usesSplitLayout = false
+    /// Targets of the row actions' rename alert and delete confirmation.
+    @State private var renaming: Recording?
+    @State private var draftTitle = ""
+    @State private var pendingDelete: Recording?
 
     private var filteredRecordings: [Recording] {
         let query = searchTerm.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -148,6 +152,39 @@ struct PastRecordingScreen: View {
             }
         }
         .alert(
+            "Rename Recording",
+            isPresented: Binding(
+                get: { renaming != nil },
+                set: { if !$0 { renaming = nil } }
+            )
+        ) {
+            TextField("Title", text: $draftTitle)
+            Button("Cancel", role: .cancel) {}
+            Button("Save") {
+                let trimmed = draftTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                if var recording = renaming, !trimmed.isEmpty {
+                    recording.title = trimmed
+                    store.update(recording)
+                }
+            }
+        }
+        .confirmationDialog(
+            "Delete this recording?",
+            isPresented: Binding(
+                get: { pendingDelete != nil },
+                set: { if !$0 { pendingDelete = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: pendingDelete
+        ) { recording in
+            Button("Delete", role: .destructive) {
+                store.delete(recording)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { recording in
+            Text("“\(recording.title)” and its transcript will be removed from this iPhone.")
+        }
+        .alert(
             "Import Failed",
             isPresented: Binding(
                 get: { imports.errorMessage != nil },
@@ -188,9 +225,59 @@ struct PastRecordingScreen: View {
             )
         }
         .buttonStyle(.plain)
+        // Swipe left to share or delete, right to rename. Delete asks first
+        // and needs a tap — a full swipe would make losing a transcript a
+        // single slip. The same actions sit in the long-press menu.
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            Button {
+                pendingDelete = recording
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
+            .tint(.red)
+
+            ShareLink(item: recording.exportText, preview: SharePreview(recording.title)) {
+                Label("Share", systemImage: "square.and.arrow.up")
+            }
+            .tint(EchoPalette.primary)
+        }
+        .swipeActions(edge: .leading) {
+            Button {
+                startRenaming(recording)
+            } label: {
+                Label("Rename", systemImage: "pencil")
+            }
+            .tint(.orange)
+        }
+        .contextMenu {
+            ShareLink(item: recording.exportText, preview: SharePreview(recording.title)) {
+                Label("Share", systemImage: "square.and.arrow.up")
+            }
+            Button {
+                UIPasteboard.general.string = recording.exportText
+            } label: {
+                Label("Copy Transcript", systemImage: "doc.on.doc")
+            }
+            Button {
+                startRenaming(recording)
+            } label: {
+                Label("Rename", systemImage: "pencil")
+            }
+            Divider()
+            Button(role: .destructive) {
+                pendingDelete = recording
+            } label: {
+                Label("Delete", systemImage: "trash")
+            }
+        }
         .listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets(top: 7, leading: 24, bottom: 7, trailing: 24))
         .listRowBackground(Color.clear)
+    }
+
+    private func startRenaming(_ recording: Recording) {
+        draftTitle = recording.title
+        renaming = recording
     }
 
     private func detail(for recording: Recording) -> some View {

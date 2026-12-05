@@ -75,6 +75,13 @@ struct Recording: Identifiable, Hashable, Codable {
     /// Shown as the summary until the on-device model has written one.
     static let summaryPlaceholder = "Generating summary…"
 
+    /// Plain-text export: title, summary, and the full transcript.
+    var exportText: String {
+        var lines = [title, "", summary, ""]
+        lines += transcript.map { "\($0.speaker): \($0.text)" }
+        return lines.joined(separator: "\n")
+    }
+
     var isImported: Bool {
         if case .imported = origin { return true }
         return false
