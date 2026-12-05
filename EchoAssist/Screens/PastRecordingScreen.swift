@@ -214,7 +214,7 @@ struct PastRecordingScreen: View {
         // single slip. The same actions sit in the long-press menu.
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             Button {
-                pendingDelete = recording
+                confirmDelete(recording)
             } label: {
                 Label("Delete", systemImage: "trash")
             }
@@ -249,7 +249,7 @@ struct PastRecordingScreen: View {
             }
             Divider()
             Button(role: .destructive) {
-                pendingDelete = recording
+                confirmDelete(recording)
             } label: {
                 Label("Delete", systemImage: "trash")
             }
@@ -283,6 +283,16 @@ struct PastRecordingScreen: View {
         .listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets(top: 7, leading: 24, bottom: 7, trailing: 24))
         .listRowBackground(Color.clear)
+    }
+
+    /// Asks before deleting, once the swipe or menu it came from has
+    /// finished closing: presented sooner, the card sliding back shut takes
+    /// the confirmation down with it after a split second.
+    private func confirmDelete(_ recording: Recording) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(350))
+            pendingDelete = recording
+        }
     }
 
     private func startRenaming(_ recording: Recording) {
