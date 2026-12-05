@@ -3,8 +3,9 @@
 //  EchoAssist
 //
 //  Settings → Languages: the language you usually speak, and which
-//  languages are turned on for captions and translation. Turning one on
-//  downloads what it needs.
+//  languages are turned on for captions and translation, in the order
+//  you rank them. Turning one on downloads what it needs; iOS's caption
+//  limit goes to the top of the list.
 //
 //  Caption downloads need no prompt. Translation downloads come through
 //  `.translationTask`, one system prompt per language, so they run through a
@@ -36,6 +37,12 @@ struct LanguagesScreen: View {
         .background(EchoPalette.surface.ignoresSafeArea())
         .navigationTitle("Languages")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // Rows can be dragged anytime; Edit shows the handles so
+            // ranking is discoverable.
+            EditButton()
+                .tint(EchoPalette.primary)
+        }
         // Downloads can finish, or be removed in the system Settings app,
         // while this page is closed, so re-read on every appearance.
         .task { await center.refresh() }
@@ -95,6 +102,13 @@ struct LanguagesScreen: View {
                     isEnabled: enabledBinding(for: language)
                 )
             }
+            .onMove { source, destination in
+                center.moveEnabled(fromOffsets: source, toOffset: destination)
+                Task {
+                    await center.refresh()
+                    downloadMissingCaptions()
+                }
+            }
 
             if hasMissingDownloads && activeTranslation == nil {
                 Button {
@@ -108,7 +122,10 @@ struct LanguagesScreen: View {
             Text("Turned On")
         } footer: {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Offered when you record, import and translate. Everything runs on your iPhone.")
+                Text(
+                    "Offered when you record, import and translate, in this order. Drag to "
+                        + "rank them. Everything runs on your iPhone."
+                )
                 if hasMissingDownloads && activeTranslation == nil {
                     Text("iOS asks you to confirm each translation language before it downloads.")
                 }
@@ -122,9 +139,9 @@ struct LanguagesScreen: View {
                 if center.hasCaptionLimitReached {
                     Text(
                         "iOS lets EchoAssist keep captions in up to "
-                            + "\(AssetInventory.maximumReservedLocales) languages besides English. "
-                            + "To caption in another, turn one of those off. Translation isn't "
-                            + "affected."
+                            + "\(AssetInventory.maximumReservedLocales) languages besides English, "
+                            + "so the highest ones in this list get them. Drag a language up to "
+                            + "caption in it. Translation isn't affected."
                     )
                 }
             }
@@ -181,6 +198,15 @@ struct LanguagesScreen: View {
     }
 
     // MARK: - Downloads
+
+    /// Captions only, since they need no prompt: for languages that just
+    /// moved up into a caption slot.
+    private func downloadMissingCaptions() {
+        for language in center.enabledLanguages
+        where center.speechStatus(for: language) == .downloadable {
+            download(language)
+        }
+    }
 
     private func downloadMissing() {
         for language in center.enabledLanguages where needsDownload(language) {

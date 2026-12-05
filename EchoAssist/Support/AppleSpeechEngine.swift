@@ -38,6 +38,9 @@ actor AppleSpeechEngine {
     /// The newest not-yet-final text, shown as the captions' lighter tail.
     private(set) var volatileText = ""
     private var samplesFed: Int64 = 0
+    /// Held while this engine exists, so re-ranking languages mid-recording
+    /// can't release the slot out from under it.
+    private let slotKey: String
 
     private static let sampleRate: Double = 16_000
 
@@ -53,6 +56,7 @@ actor AppleSpeechEngine {
         // The language needs one of EchoAssist's caption slots to be used,
         // even when its assets are already installed.
         try await CaptionSlots.reserve(locale)
+        slotKey = CaptionSlots.key(locale)
         let transcriber = SpeechTranscriber(
             locale: locale,
             transcriptionOptions: [],
@@ -76,6 +80,8 @@ actor AppleSpeechEngine {
         let (stream, continuation) = AsyncStream<AnalyzerInput>.makeStream()
         inputStream = stream
         input = continuation
+        // Last, so a failed init never leaves the slot marked.
+        CaptionSlots.markInUse(slotKey)
     }
 
     func start() async throws {
@@ -117,6 +123,10 @@ actor AppleSpeechEngine {
         await resultsTask?.value
         volatileText = ""
         return consumeTokens()
+    }
+
+    deinit {
+        CaptionSlots.markNotInUse(slotKey)
     }
 
     func cancel() async {

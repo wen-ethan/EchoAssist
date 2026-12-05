@@ -17,11 +17,15 @@
 //
 //  The person picks which languages are *enabled*: those are the ones
 //  offered when starting a recording, importing a file, and translating.
+//  They also rank them. Menus follow that order, and since iOS caps how
+//  many caption languages an app can hold (`CaptionSlots`), the highest
+//  ranked ones are the ones that get captions.
 //
 
 import Foundation
 import Observation
 import Speech
+import Synchronization
 import Translation
 
 /// One language in the catalog.
@@ -115,7 +119,20 @@ final class LanguageCenter {
 
     /// Codes of the languages offered around the app. English is always on.
     var enabledCodes: Set<String> {
-        didSet { defaults.set(Array(enabledCodes), forKey: Keys.enabled) }
+        didSet {
+            defaults.set(Array(enabledCodes), forKey: Keys.enabled)
+            // Newly enabled languages join at the bottom; disabled ones leave.
+            rankedCodes = rankedCodes.filter(enabledCodes.contains)
+                + AppLanguage.catalog.map(\.code).filter {
+                    enabledCodes.contains($0) && !rankedCodes.contains($0)
+                }
+        }
+    }
+
+    /// The enabled languages, most important first. Set by dragging rows on
+    /// the Languages screen.
+    private(set) var rankedCodes: [String] {
+        didSet { defaults.set(rankedCodes, forKey: Keys.ranking) }
     }
 
     /// The language the person usually speaks: what recordings and imports
@@ -131,6 +148,7 @@ final class LanguageCenter {
     private enum Keys {
         static let enabled = "enabledLanguages"
         static let defaultLanguage = "defaultSpeakingLanguage"
+        static let ranking = "languageRanking"
     }
 
     /// Before 2.0 the translate menu always offered these, so they start
@@ -149,6 +167,9 @@ final class LanguageCenter {
     private var resolvedSpeechLocales: [String: Locale] = [:]
     /// Caption locales EchoAssist holds a slot for, by `CaptionSlots.key`.
     private var reservedSpeechKeys: Set<String> = []
+    /// The enabled languages holding one of the limited caption slots: the
+    /// highest ranked that iOS can caption, English aside.
+    private(set) var captionSlotCodes: Set<String> = []
 
     private let availability = LanguageAvailability()
     /// The same check for the low-latency strategy (iOS 26.4+): the
@@ -166,14 +187,30 @@ final class LanguageCenter {
 
     private init() {
         let stored = defaults.stringArray(forKey: Keys.enabled).map(Set.init) ?? Self.initiallyEnabled
-        enabledCodes = stored.union(["en"])
-        defaultLanguageCode = defaults.string(forKey: Keys.defaultLanguage) ?? "en"
+        let enabled = stored.union(["en"])
+        let defaultCode = defaults.string(forKey: Keys.defaultLanguage) ?? "en"
+        enabledCodes = enabled
+        defaultLanguageCode = defaultCode
+        // Before ranking existed: the usual language first, then the catalog.
+        let saved = defaults.stringArray(forKey: Keys.ranking) ?? [defaultCode]
+        let ranked = saved.filter(enabled.contains)
+        rankedCodes = ranked
+            + AppLanguage.catalog.map(\.code).filter { enabled.contains($0) && !ranked.contains($0) }
+    }
+
+    /// Moves enabled languages, as `List.onMove` reports it.
+    func moveEnabled(fromOffsets source: IndexSet, toOffset destination: Int) {
+        let moving = source.map { rankedCodes[$0] }
+        var rest = rankedCodes.enumerated().filter { !source.contains($0.offset) }.map(\.element)
+        rest.insert(contentsOf: moving, at: destination - source.count { $0 < destination })
+        rankedCodes = rest
     }
 
     // MARK: - Reading state
 
+    /// The enabled languages in the person's order.
     var enabledLanguages: [AppLanguage] {
-        AppLanguage.catalog.filter { enabledCodes.contains($0.code) }
+        rankedCodes.compactMap(AppLanguage.with(code:))
     }
 
     func speechStatus(for language: AppLanguage) -> Status {
@@ -234,7 +271,7 @@ final class LanguageCenter {
     /// Languages screen, and needed after downloads or a trip to Settings,
     /// since iOS doesn't say when either changes.
     func refresh() async {
-        await releaseUnusedSpeech()
+        await assignCaptionSlots()
         let source = AppLanguage.with(code: defaultLanguageCode) ?? .english
         for language in AppLanguage.catalog {
             if language.code != "en" {
@@ -290,11 +327,10 @@ final class LanguageCenter {
         guard let locale = await speechLocale(for: language) else { return .unsupported }
         let module = SpeechTranscriber(locale: locale, preset: .transcription)
         let status = await AssetInventory.status(forModules: [module])
-        // Assets another app installed still need one of EchoAssist's own
-        // slots before they can be used here.
+        // An enabled language ranked below the slots can't caption here,
+        // even if another app installed its assets.
         if status != .unsupported, status != .downloading,
-            !reservedSpeechKeys.contains(CaptionSlots.key(locale)),
-            reservedSpeechKeys.count >= AssetInventory.maximumReservedLocales
+            enabledCodes.contains(language.code), !captionSlotCodes.contains(language.code)
         {
             return .limitReached
         }
@@ -311,16 +347,22 @@ final class LanguageCenter {
         reservedSpeechKeys = Set(await AssetInventory.reservedLocales.map(CaptionSlots.key))
     }
 
-    /// Gives back the slots of languages that were turned off. Slots
+    /// Gives the caption slots to the highest ranked languages iOS can
+    /// caption, and releases every other slot EchoAssist holds. Slots
     /// outlive the app, so this is the only way they're ever freed.
-    private func releaseUnusedSpeech() async {
-        var inUse: Set<String> = []
+    private func assignCaptionSlots() async {
+        var codes: Set<String> = []
+        var keys: Set<String> = []
         for language in enabledLanguages where language.code != "en" {
+            guard keys.count < AssetInventory.maximumReservedLocales else { break }
             if let locale = await speechLocale(for: language) {
-                inUse.insert(CaptionSlots.key(locale))
+                codes.insert(language.code)
+                keys.insert(CaptionSlots.key(locale))
             }
         }
-        for locale in await AssetInventory.reservedLocales where !inUse.contains(CaptionSlots.key(locale)) {
+        captionSlotCodes = codes
+        for locale in await AssetInventory.reservedLocales
+        where !keys.contains(CaptionSlots.key(locale)) && !CaptionSlots.isInUse(CaptionSlots.key(locale)) {
             await AssetInventory.release(reservedLocale: locale)
         }
         await loadReservations()
@@ -360,6 +402,7 @@ final class LanguageCenter {
     /// in the background and shares them with other apps.
     func downloadSpeech(for language: AppLanguage) async throws {
         guard let locale = await speechLocale(for: language) else { return }
+        guard captionSlotCodes.contains(language.code) else { throw CaptionSlots.LimitError() }
         speechStatuses[language.code] = .downloading
         defer { Task { await refreshSpeech(language) } }
         // Taking the slot first turns iOS's "too many allocated locales"
@@ -380,6 +423,24 @@ nonisolated enum CaptionSlots {
         locale.identifier(.bcp47)
     }
 
+    /// Slots a running caption engine is using, by `key`. Never released,
+    /// whatever the ranking says, until the engine is gone.
+    private static let inUse = Mutex<[String: Int]>([:])
+
+    static func markInUse(_ key: String) {
+        inUse.withLock { $0[key, default: 0] += 1 }
+    }
+
+    static func markNotInUse(_ key: String) {
+        inUse.withLock { counts in
+            counts[key] = (counts[key] ?? 1) > 1 ? counts[key]! - 1 : nil
+        }
+    }
+
+    static func isInUse(_ key: String) -> Bool {
+        inUse.withLock { $0[key] != nil }
+    }
+
     /// Takes a slot for `locale`, or does nothing if it already has one.
     static func reserve(_ locale: Locale) async throws {
         do {
@@ -392,7 +453,8 @@ nonisolated enum CaptionSlots {
     struct LimitError: LocalizedError {
         var errorDescription: String? {
             "iOS lets EchoAssist keep captions in up to \(AssetInventory.maximumReservedLocales) "
-                + "languages besides English. Turn off one you don't caption in, then try again."
+                + "languages besides English: the highest in your list on the Languages screen. "
+                + "Drag this one higher to caption in it."
         }
     }
 }
