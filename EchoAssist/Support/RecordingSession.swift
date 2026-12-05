@@ -56,7 +56,6 @@ final class RecordingSession {
     /// session's loaded models rather than loading a second copy, so the two
     /// take turns: Start is locked until the import finishes.
     private(set) var isImporting = false
-    private(set) var lastUpdated = Date.now
     /// Goes up by one each time a recording is saved, so a screen can show a
     /// confirmation however the recording was stopped.
     private(set) var saveCount = 0
@@ -96,8 +95,8 @@ final class RecordingSession {
     private static let draftInterval: Duration = .seconds(30)
 
     private enum StatusText {
-        static let ready = "Ready to caption nearby speech."
-        static let listening = "Listening..."
+        static let ready = "Ready to caption"
+        static let listening = "Listening…"
     }
 
     private enum SessionError: LocalizedError {
@@ -293,7 +292,6 @@ final class RecordingSession {
                     }
                     self.openBlock = block
                     self.pendingLine = pending
-                    self.lastUpdated = .now
                     if let block {
                         self.translator.openBlockChanged(block.text)
                         let tail = pending.isEmpty ? "" : " \(pending)"
@@ -306,7 +304,6 @@ final class RecordingSession {
                     guard let self else { return }
                     self.lines.append(block)
                     self.translator.blockClosed(block.text)
-                    self.lastUpdated = .now
                 }
             }
         )

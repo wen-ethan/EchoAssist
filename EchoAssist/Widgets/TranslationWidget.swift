@@ -27,9 +27,21 @@ struct TranslationWidget: View {
     /// For live captions: how translations are laid out, offered in the
     /// menu while a translation is on.
     var display: Binding<LiveTranslationDisplay>? = nil
+    var style: Style = .glass
+
+    enum Style {
+        /// A Liquid Glass button, floating over a transcript.
+        case glass
+        /// A small capsule matching the captions-language chip, for a row
+        /// of controls.
+        case chip
+    }
 
     var body: some View {
-        if let target {
+        if style == .chip {
+            menu
+                .accessibilityValue(target?.name ?? "Original, \(source.name)")
+        } else if let target {
             menu
                 .menuStyle(.button)
                 .buttonStyle(.glassProminent)
@@ -64,7 +76,9 @@ struct TranslationWidget: View {
                 .pickerStyle(.inline)
             }
         } label: {
-            if let target {
+            if style == .chip {
+                chipLabel
+            } else if let target {
                 HStack(spacing: 8) {
                     if isTranslating {
                         ProgressView()
@@ -88,10 +102,30 @@ struct TranslationWidget: View {
                 }
             }
         }
-        .accessibilityLabel("Translate")
+        .accessibilityLabel(style == .chip ? "Live translation" : "Translate")
         // Blocks taps instead of using .disabled, which would grey the
         // glassProminent style out; the button stays tinted while loading.
         .allowsHitTesting(!isTranslating)
+    }
+
+    /// Accent-filled while translating, quiet while off.
+    private var chipLabel: some View {
+        HStack(spacing: 4) {
+            if isTranslating {
+                ProgressView()
+                    .controlSize(.mini)
+            } else {
+                Image(systemName: "translate")
+            }
+            if let target {
+                Text(target.name)
+            }
+        }
+        .font(.system(.subheadline, weight: .semibold))
+        .foregroundStyle(target == nil ? Color.secondary : EchoPalette.primary)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(target == nil ? EchoPalette.fillSecondary : EchoPalette.accentContainer, in: Capsule())
     }
 }
 

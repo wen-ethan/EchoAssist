@@ -86,29 +86,66 @@ struct CurrentRecordingScreen: View {
         )
     }
 
+    /// One slim line above the captions: what's happening (with the elapsed
+    /// time while recording) on the left, and the two choices that shape the
+    /// captions — their language and a live translation — on the right. No
+    /// card behind it, so the captions are the only thing boxed on screen.
     private var header: some View {
-        HStack(spacing: 12) {
+        // Side by side when it fits; on a narrow phone, with a long status
+        // or at large text sizes, the chips move under the status instead
+        // of squeezing it.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                statusLine
+                Spacer(minLength: 12)
+                captionOptions
+            }
+            VStack(alignment: .leading, spacing: 10) {
+                statusLine
+                captionOptions
+            }
+        }
+        .padding(.horizontal, 4)
+    }
+
+    private var statusLine: some View {
+        HStack(spacing: 10) {
             Image(systemName: headerIcon)
-                .font(.system(size: 42))
+                .font(.title2)
                 .foregroundStyle(isCaptioning ? EchoPalette.primary : .secondary)
                 .symbolEffect(.pulse, isActive: isCaptioning)
+                .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text(headerTitle)
-                    .font(.headline)
-                    .foregroundStyle(EchoPalette.textPrimary)
+            VStack(alignment: .leading, spacing: 1) {
+                if session.isListening {
+                    elapsedTime
+                        .font(.headline.monospacedDigit())
+                        .foregroundStyle(EchoPalette.textPrimary)
+                }
                 Text(headerStatus)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
-                    .lineLimit(2)
             }
-
-            Spacer()
-
-            languageChip
+            .accessibilityElement(children: .combine)
         }
-        .padding(16)
-        .background(EchoPalette.fillSecondary, in: EchoCard.shape)
+    }
+
+    private var captionOptions: some View {
+        HStack(spacing: 8) {
+            languageChip
+            liveTranslateButton
+        }
+        .fixedSize()
+    }
+
+    /// Counts up while captioning; frozen while paused.
+    @ViewBuilder
+    private var elapsedTime: some View {
+        if let elapsed = session.pausedElapsed {
+            Text(Duration.seconds(elapsed).formatted(.time(pattern: .minuteSecond)))
+        } else if let start = session.timerStart {
+            Text(start, style: .timer)
+        }
     }
 
     /// The language captions are in. Picked before a recording and locked
@@ -155,11 +192,6 @@ struct CurrentRecordingScreen: View {
         return session.isListening ? "waveform.circle.fill" : "waveform.circle"
     }
 
-    private var headerTitle: String {
-        if session.isPaused { return "Live captions paused" }
-        return session.isListening ? "Live captions on" : "Live captions off"
-    }
-
     /// The header line tracks the session while it is live or
     /// spinning up; outside of that, the download state takes priority so
     /// "Ready to caption" never shows before the models exist.
@@ -171,7 +203,7 @@ struct CurrentRecordingScreen: View {
             return "Downloading speech models…"
         }
         if !downloads.allDownloaded {
-            return "One-time model download needed before captioning."
+            return "Speech models needed"
         }
         return session.statusMessage
     }
@@ -184,9 +216,9 @@ struct CurrentRecordingScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if !hasAnyCaption {
-                    Text("Tap the microphone to start live captions.")
-                        .font(.system(.largeTitle, design: .rounded, weight: .semibold))
-                        .lineSpacing(8)
+                    Text("Tap Start and captions appear here as people talk.")
+                        .font(.system(.title2, design: .rounded, weight: .semibold))
+                        .lineSpacing(4)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
@@ -206,22 +238,12 @@ struct CurrentRecordingScreen: View {
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-
-                    Text("Updated \(session.lastUpdated, style: .time)")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
                 }
             }
             .padding(20)
-            // Room for the translate button, which floats over the bottom.
-            .padding(.bottom, 56)
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
         .background(EchoPalette.fillSecondary, in: EchoCard.shape)
-        .overlay(alignment: .bottomLeading) {
-            liveTranslateButton
-                .padding(12)
-        }
         .task(id: captionSource.code) {
             await languages.refreshPairs(from: captionSource.code)
         }
@@ -273,7 +295,8 @@ struct CurrentRecordingScreen: View {
             ),
             source: captionSource,
             targets: liveTargets,
-            display: $translationDisplay
+            display: $translationDisplay,
+            style: .chip
         )
     }
 
