@@ -68,8 +68,10 @@ EchoAssist/
 ├── Fonts/             Atkinson Hyperlegible (OFL)
 └── OnboardingAssets/  Looping demo clips shown in the onboarding walkthrough
 EchoAssistWidgets/     Live Activity and the Start Captioning control
-Shared/                Theme colors, Live Activity attributes, and intents
-                       shared by the app and the widget extension
+EchoAssistShare/       Share extension: takes audio from Voice Memos and other
+                       apps and leaves it for the app to import
+Shared/                Theme colors, Live Activity attributes, intents, and
+                       the share inbox, shared by the app and its extensions
 ```
 
 Recordings persist as `recordings.json` in the app's Documents directory via [RecordingStore.swift](EchoAssist/Support/RecordingStore.swift).

@@ -9,6 +9,7 @@ import SwiftUI
 
 struct ContentView: View {
     @Environment(ImportCenter.self) private var imports
+    @Environment(\.scenePhase) private var scenePhase
 
     private enum AppTab {
         case settings, recording, pastRecordings
@@ -42,6 +43,13 @@ struct ContentView: View {
         .onOpenURL { url in
             imports.receiveShared(url)
             selectedTab = .pastRecordings
+        }
+        // Shared through the share extension, which can't open the app:
+        // waiting in the App Group folder for the app to come back.
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active, imports.receiveFromShareExtension() {
+                selectedTab = .pastRecordings
+            }
         }
         .onAppear {
             if !hasSeenOnboarding {

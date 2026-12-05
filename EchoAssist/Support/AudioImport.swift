@@ -35,7 +35,8 @@ final class ImportCenter {
     private(set) var current: Job?
     /// Why the last import failed, until it's shown.
     var errorMessage: String?
-    /// A file shared into EchoAssist from another app (Voice Memos, Files…),
+    /// A file shared into EchoAssist from another app (Files opens the app
+    /// with it; Voice Memos and others go through the share extension),
     /// waiting for the Past Recordings screen to ask its language and
     /// import it.
     var sharedFile: URL?
@@ -90,6 +91,17 @@ final class ImportCenter {
         sharedFile = url
     }
 
+    /// Picks up a file left by the share extension, if there's one waiting
+    /// and nothing else is importing. Returns whether it found one.
+    @discardableResult
+    func receiveFromShareExtension() -> Bool {
+        guard canImport, sharedFile == nil else { return false }
+        let inbox = URL.documentsDirectory.appendingPathComponent("Inbox", isDirectory: true)
+        guard let url = SharedInbox.takeOldest(into: inbox) else { return false }
+        sharedFile = url
+        return true
+    }
+
     /// iOS hands a shared file over as a copy in the app's Inbox folder,
     /// which the app is expected to clean up. Anything else (a file picked
     /// with the importer) is left alone.
@@ -113,6 +125,8 @@ final class ImportCenter {
             finishBackgroundTask(success: succeeded)
             current = nil
             task = nil
+            // Another file may have been shared while this one ran.
+            receiveFromShareExtension()
         }
 
         do {
