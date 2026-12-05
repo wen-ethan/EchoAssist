@@ -29,6 +29,7 @@ import AVFAudio
 import FluidAudio
 import Foundation
 import Observation
+import os
 import UIKit
 
 @MainActor
@@ -90,6 +91,16 @@ final class RecordingSession {
     private var pausedAt: Date?
     private var pausedTotal: TimeInterval = 0
     private var observers: [NSObjectProtocol] = []
+
+    /// Microphone and audio-session events, for tracking down dropped
+    /// words: filter Console.app by the EchoAssist process and category
+    /// "Recording".
+    private static let log = Logger(
+        subsystem: Bundle.main.bundleIdentifier ?? "EchoAssist", category: "Recording")
+
+    /// How long the mic stays on after Stop, so a word still being finished
+    /// as the button is tapped makes it in.
+    private static let stopGrace: Duration = .milliseconds(500)
 
     /// How often the in-progress transcript is written to disk.
     private static let draftInterval: Duration = .seconds(30)
@@ -154,11 +165,9 @@ final class RecordingSession {
         draftTask?.cancel()
         draftTask = nil
 
-        audioEngine.stop()
-        audioEngine.inputNode.removeTap(onBus: 0)
-        audioContinuation?.finish()
-        audioContinuation = nil
         statusMessage = "Finishing captions..."
+        let micRunning = audioEngine.isRunning
+        Self.log.info("Stop tapped (mic running: \(micRunning))")
 
         // Saving takes a moment after the mic stops; in the background, ask
         // iOS for the time so the app isn't suspended halfway through.
@@ -170,6 +179,13 @@ final class RecordingSession {
         // Drain buffered audio and flush the models' tails before saving, so
         // the saved transcript includes the last thing said.
         stopTask = Task {
+            if micRunning {
+                try? await Task.sleep(for: Self.stopGrace)
+            }
+            audioEngine.stop()
+            audioEngine.inputNode.removeTap(onBus: 0)
+            audioContinuation?.finish()
+            audioContinuation = nil
             await audioTask?.value
             audioTask = nil
             let finalBlocks = await pipeline.finishSession()
@@ -482,6 +498,7 @@ final class RecordingSession {
     /// iOS has already stopped the engine; record the pause and keep the
     /// pipeline's state, so speaker labels stay the same after resuming.
     private func interruptionBegan() {
+        Self.log.notice("Audio session interrupted")
         guard isListening, !isStopping, !isPaused else { return }
         markPaused()
         statusMessage = "Paused while another app uses the microphone."
@@ -489,6 +506,7 @@ final class RecordingSession {
     }
 
     private func interruptionEnded(shouldResume: Bool) {
+        Self.log.notice("Audio interruption ended (should resume: \(shouldResume))")
         guard isListening, isPaused else { return }
         if shouldResume {
             resume()
@@ -502,10 +520,12 @@ final class RecordingSession {
     /// or pulled out, a Bluetooth mic connecting). Rebuild the tap for the
     /// new format and keep going.
     private func engineConfigurationChanged() {
+        Self.log.notice("Audio engine configuration changed; restarting the mic")
         guard isListening, !isPaused, !isStopping else { return }
         do {
             try startEngine()
         } catch {
+            Self.log.error("Mic restart failed: \(error.localizedDescription)")
             markPaused()
             statusMessage = "The microphone changed and captioning paused. Tap Resume to continue."
             LiveActivityController.notifyPausedInBackground()

@@ -264,7 +264,11 @@ struct PastRecordingScreen: View {
             titleVisibility: .visible
         ) {
             Button("Delete", role: .destructive) {
-                store.delete(recording)
+                // Animated, so the card slides out and the rest close the gap
+                // instead of the list jumping.
+                withAnimation(.smooth) {
+                    store.delete(recording)
+                }
             }
             Button("Cancel", role: .cancel) {}
         } message: {

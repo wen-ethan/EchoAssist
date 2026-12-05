@@ -211,8 +211,17 @@ struct IndividualRecordingScreen: View {
                     titleVisibility: .visible
                 ) {
                     Button("Delete", role: .destructive) {
-                        store.delete(recording)
+                        // Back to the list first, then delete there, so the
+                        // card is seen sliding out rather than vanishing
+                        // during the pop.
+                        let deleted = recording
                         dismiss()
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(400))
+                            withAnimation(.smooth) {
+                                store.delete(deleted)
+                            }
+                        }
                     }
                     Button("Cancel", role: .cancel) {}
                 } message: {
