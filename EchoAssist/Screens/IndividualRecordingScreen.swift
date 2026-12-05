@@ -83,22 +83,8 @@ struct IndividualRecordingScreen: View {
         ScrollView {
             ScrollViewReader { proxy in
                 VStack(alignment: .leading, spacing: 20) {
-                    if case .imported(let fileName) = recording.origin {
-                        Label("Imported from \(fileName)", systemImage: "square.and.arrow.down")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .center)
-                    }
-
-                    // AI-generated summary, centered per the mockup.
-                    Text(displayedSummary)
-                        .font(EchoFont.reading(.body))
-                        .foregroundStyle(EchoPalette.textPrimary)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity, alignment: .center)
+                    header
                         .padding(.top, 8)
-
-                    Divider()
 
                     SpeakerTranscriptView(
                         lines: displayedTranscript,
@@ -127,18 +113,8 @@ struct IndividualRecordingScreen: View {
         .background(EchoPalette.surface.ignoresSafeArea())
         .safeAreaBar(edge: .bottom) {
             // While searching, the bottom bar becomes the match navigator —
-            // like Safari's find-on-page bar replacing the toolbar.
-            if searchTerm.isEmpty {
-                TranslationWidget(
-                    target: $target,
-                    source: sourceLanguage,
-                    targets: languages.translationTargets(from: recording.sourceLanguage),
-                    isTranslating: isTranslating
-                )
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 8)
-            } else {
+            // like Safari's find-on-page bar.
+            if !searchTerm.isEmpty {
                 matchNavigator
             }
         }
@@ -265,6 +241,88 @@ struct IndividualRecordingScreen: View {
         } message: {
             Text(translationError ?? "")
         }
+    }
+
+    /// A card at the top, laid out like the recording screen's: when and
+    /// how long on the left, the translate pill on the right, and the
+    /// summary underneath.
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    detailsLine
+                    Spacer(minLength: 12)
+                    translateChip
+                }
+                VStack(alignment: .leading, spacing: 10) {
+                    detailsLine
+                    translateChip
+                }
+            }
+
+            Divider()
+
+            Text(displayedSummary)
+                .font(EchoFont.reading(.body))
+                .foregroundStyle(
+                    recording.summary == Recording.summaryPlaceholder
+                        ? Color.secondary : EchoPalette.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .background(EchoPalette.fillSecondary, in: EchoCard.shape)
+    }
+
+    private var detailsLine: some View {
+        HStack(spacing: 10) {
+            Image(systemName: recording.isImported ? "doc.circle" : "waveform.circle")
+                .font(.title2)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(recording.date.formatted(date: .abbreviated, time: .shortened))
+                    .font(.headline)
+                    .foregroundStyle(EchoPalette.textPrimary)
+                Text(detailsSubtitle)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    /// Length and source, or what's happening while a translation runs.
+    private var detailsSubtitle: String {
+        if isTranslating, let target {
+            return "Translating to \(target.name)…"
+        }
+        var parts: [String] = []
+        if let duration = recording.duration, duration >= 1 {
+            parts.append(Duration.seconds(duration).formatted(
+                .units(allowed: [.hours, .minutes, .seconds], width: .abbreviated,
+                       maximumUnitCount: 2)))
+        }
+        if case .imported(let fileName) = recording.origin {
+            parts.append("From \(fileName)")
+        } else {
+            parts.append(sourceLanguage.name)
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private var translateChip: some View {
+        TranslationWidget(
+            target: $target,
+            source: sourceLanguage,
+            targets: languages.translationTargets(from: recording.sourceLanguage),
+            isTranslating: isTranslating,
+            style: .chip
+        )
+        .fixedSize()
     }
 
     /// The line each search match lives on, in match order — element `i` is
