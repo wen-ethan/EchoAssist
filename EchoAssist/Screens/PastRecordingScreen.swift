@@ -264,10 +264,16 @@ struct PastRecordingScreen: View {
             titleVisibility: .visible
         ) {
             Button("Delete", role: .destructive) {
-                // Animated, so the card slides out and the rest close the gap
-                // instead of the list jumping.
-                withAnimation(.smooth) {
-                    store.delete(recording)
+                // Close the confirmation first and delete once it's gone:
+                // deleting while it's still dismissing re-shows it for a
+                // moment as the card animates out. Animated, so the card
+                // slides away and the rest close the gap.
+                pendingDelete = nil
+                Task {
+                    try? await Task.sleep(for: .milliseconds(300))
+                    withAnimation(.smooth) {
+                        store.delete(recording)
+                    }
                 }
             }
             Button("Cancel", role: .cancel) {}

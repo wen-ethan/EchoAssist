@@ -211,12 +211,15 @@ struct IndividualRecordingScreen: View {
                     titleVisibility: .visible
                 ) {
                     Button("Delete", role: .destructive) {
-                        // Back to the list first, then delete there, so the
-                        // card is seen sliding out rather than vanishing
-                        // during the pop.
+                        // Let the confirmation finish closing, go back to the
+                        // list, then delete there, so the card is seen
+                        // sliding out — and the confirmation doesn't flash
+                        // back during the pop.
                         let deleted = recording
-                        dismiss()
+                        isConfirmingDelete = false
                         Task {
+                            try? await Task.sleep(for: .milliseconds(300))
+                            dismiss()
                             try? await Task.sleep(for: .milliseconds(400))
                             withAnimation(.smooth) {
                                 store.delete(deleted)
