@@ -74,6 +74,9 @@ nonisolated struct TranscriptAssembler {
     /// past its segment's edge) and when deciding whether a continuation
     /// token is contiguous with its word.
     var attributionSlack: TimeInterval = 0.9
+    /// What goes between words: a space, or nothing for languages written
+    /// without spaces (Chinese, Japanese, Thai).
+    var wordSeparator = " "
 
     /// One finalized "speaker `slot` was talking from `start` to `end`" interval.
     struct SpeakerSpan {
@@ -114,14 +117,14 @@ nonisolated struct TranscriptAssembler {
         guard !currentWords.isEmpty else { return nil }
         return SpeakerLine(
             speaker: currentSpeakerName,
-            text: currentWords.map(\.word).joined(separator: " ")
+            text: currentWords.map(\.word).joined(separator: wordSeparator)
         )
     }
 
     /// Words heard but not yet speaker-attributed (the diarizer runs ~1-2s
     /// behind the ASR). Shown appended to the open block in a lighter style.
     var pendingText: String {
-        pendingWords.map(\.word).joined(separator: " ")
+        pendingWords.map(\.word).joined(separator: wordSeparator)
     }
 
     /// Folds a batch of ASR tokens into words.
@@ -282,7 +285,7 @@ nonisolated struct TranscriptAssembler {
     }
 
     private mutating func closeOpenBlock() -> SpeakerLine {
-        let text = currentWords.map(\.word).joined(separator: " ")
+        let text = currentWords.map(\.word).joined(separator: wordSeparator)
         currentWords.removeAll()
         return SpeakerLine(speaker: currentSpeakerName, text: text)
     }
@@ -362,6 +365,13 @@ actor CaptionPipeline {
     private var asr: StreamingUnifiedAsrManager?
     private var diarizer: SortformerDiarizer?
     private var assembler = TranscriptAssembler()
+    /// Set for sessions in a language other than English, which Apple's
+    /// SpeechTranscriber captions instead of Parakeet. The diarizer is
+    /// language-independent and serves both.
+    private var appleEngine: AppleSpeechEngine?
+    /// SpeechTranscriber's not-yet-final words, shown after the assembler's
+    /// pending text.
+    private var volatileText = ""
 
     /// Called when a block closes and becomes permanent transcript.
     private var blockClosedHandler: (@Sendable (SpeakerLine) -> Void)?
@@ -405,11 +415,25 @@ actor CaptionPipeline {
     }
 
     /// Clears all per-recording state while keeping the loaded models, so
-    /// every session starts at t=0 with a fresh "Speaker 1".
-    func resetSession() async {
+    /// every session starts at t=0 with a fresh "Speaker 1", and picks the
+    /// engine for the session's language. `speechLocale` is required for
+    /// any language but English (see `LanguageCenter.speechLocale(for:)`).
+    func resetSession(language: AppLanguage = .english, speechLocale: Locale? = nil) async throws {
+        if let appleEngine {
+            await appleEngine.cancel()
+            self.appleEngine = nil
+        }
         try? await asr?.reset()
         diarizer?.reset()
         assembler = TranscriptAssembler()
+        assembler.wordSeparator = language.usesSpaces ? " " : ""
+        volatileText = ""
+
+        guard language.code != AppLanguage.english.code else { return }
+        guard let speechLocale else { throw AppleSpeechEngine.EngineError.noAudioFormat }
+        let engine = try await AppleSpeechEngine(locale: speechLocale, usesSpaces: language.usesSpaces)
+        try await engine.start()
+        appleEngine = engine
     }
 
     /// Feeds one mic buffer through both models and publishes whatever they
@@ -424,16 +448,22 @@ actor CaptionPipeline {
         // Same samples to both models — this is what keeps word times and
         // speaker-segment times on one clock.
         diarizer.addAudio(samples)
-        if let pcmBuffer = Self.makePCMBuffer(samples) {
-            try? await asr.appendAudio(pcmBuffer)
-        }
+        if let appleEngine {
+            await appleEngine.append(samples)
+            assembler.add(tokens: await appleEngine.consumeTokens())
+            volatileText = await appleEngine.volatileText
+        } else {
+            if let pcmBuffer = Self.makePCMBuffer(samples) {
+                try? await asr.appendAudio(pcmBuffer)
+            }
 
-        // Run the ASR over any complete chunks, then take the tokens it
-        // emitted. Tokens (not pre-built words) so the assembler can attach a
-        // late-arriving punctuation token to the word it closes — see
-        // `TranscriptAssembler.add(tokens:)`.
-        try? await asr.processBufferedAudio()
-        assembler.add(tokens: await asr.consumeTokenTimings())
+            // Run the ASR over any complete chunks, then take the tokens it
+            // emitted. Tokens (not pre-built words) so the assembler can attach a
+            // late-arriving punctuation token to the word it closes — see
+            // `TranscriptAssembler.add(tokens:)`.
+            try? await asr.processBufferedAudio()
+            assembler.add(tokens: await asr.consumeTokenTimings())
+        }
 
         // Same for the diarizer (it returns one update per buffered chunk).
         do {
@@ -451,17 +481,30 @@ actor CaptionPipeline {
     /// End of recording: flush both models' internal buffers (audio shorter
     /// than one chunk, the diarizer's tentative tail) and close the open
     /// block so the last thing said isn't dropped.
-    func finishSession() async {
-        guard let asr, let diarizer else { return }
+    ///
+    /// The final blocks are *returned* rather than sent through the
+    /// blockClosed handler: the handler hops to the main actor in a Task, so
+    /// a caller that saves right after this returns could otherwise save
+    /// before the last block arrives.
+    func finishSession() async -> [SpeakerLine] {
+        guard let asr, let diarizer else { return [] }
 
-        _ = try? await asr.finish()
-        assembler.add(tokens: await asr.consumeTokenTimings())
+        if let appleEngine {
+            assembler.add(tokens: await appleEngine.finish())
+            self.appleEngine = nil
+            volatileText = ""
+        } else {
+            _ = try? await asr.finish()
+            assembler.add(tokens: await asr.consumeTokenTimings())
+        }
 
         if let update = ((try? diarizer.finalizeSession()) ?? nil) {
             assembler.add(update: update, frameDuration: Self.diarizerFrameDuration)
         }
 
-        publish(flush: true)
+        let finalBlocks = assembler.closeReadyBlocks(flush: true)
+        liveHandler?(nil, "")
+        return finalBlocks
     }
 
     /// Sends newly closed blocks, then the current open block + pending text.
@@ -469,7 +512,10 @@ actor CaptionPipeline {
         for block in assembler.closeReadyBlocks(flush: flush) {
             blockClosedHandler?(block)
         }
-        liveHandler?(assembler.openBlock, assembler.pendingText)
+        let pending = [assembler.pendingText, volatileText]
+            .filter { !$0.isEmpty }
+            .joined(separator: assembler.wordSeparator)
+        liveHandler?(assembler.openBlock, pending)
     }
 
     /// Wraps raw 16 kHz samples in the AVAudioPCMBuffer the ASR API expects.

@@ -7,62 +7,6 @@
 
 import SwiftUI
 
-/// A color theme — the set of colors that would change if the app ever let
-/// people pick a different look.
-///
-/// Purple is the only one today and `EchoPalette.theme` pins the app to it.
-/// Adding another is meant to be two steps and no view changes: a case here,
-/// and a folder of colorsets beside `Purple` holding the same four names.
-///
-/// What belongs in a theme is the accent and the tinted surface that goes
-/// with it. Colors that carry meaning rather than brand — the neutral card
-/// fill, body text, the yellow of a search hit — stay on `EchoPalette` and
-/// are shared by every theme.
-enum EchoTheme: String, CaseIterable, Identifiable {
-    case purple
-
-    var id: Self { self }
-
-    /// For a theme picker, when there is one.
-    var displayName: String {
-        switch self {
-        case .purple: return "Purple"
-        }
-    }
-
-    /// The asset-catalog folder holding this theme's colorsets. The folder
-    /// is marked as providing a namespace, so its colors are addressed
-    /// "Purple/Primary" and two themes can both call a color "Primary".
-    private var assetFolder: String {
-        switch self {
-        case .purple: return "Purple"
-        }
-    }
-
-    /// The accent, for tints and for accent-colored text and icons. Purple
-    /// (#6750A4) in light; a much lighter purple in dark, where the accent
-    /// has to read as a *foreground* against the dark surface.
-    var primary: Color { color("Primary") }
-
-    /// The accent as a *filled* surface sitting behind a white label —
-    /// prominent buttons. It can't just be `primary`: the light purple that
-    /// makes accent text readable in dark mode is far too light to put white
-    /// text on, so this stays dark in both schemes.
-    var primaryFill: Color { color("PrimaryFill") }
-
-    /// A soft wash of the accent, behind accent-colored content: the
-    /// onboarding page dots and the privacy-policy callouts.
-    var container: Color { color("Container") }
-
-    /// The screen background — not neutral, but tinted towards the accent.
-    /// Lavender-white in light, near-black plum in dark.
-    var surface: Color { color("Surface") }
-
-    private func color(_ name: String) -> Color {
-        Color("\(assetFolder)/\(name)", bundle: .main)
-    }
-}
-
 /// Colors shared across the EchoAssist screens.
 ///
 /// Every value lives in `Assets.xcassets` with a light and a dark variant, so
@@ -70,20 +14,18 @@ enum EchoTheme: String, CaseIterable, Identifiable {
 /// view code. Deciding what "dark" means for a color belongs in the catalog,
 /// where Xcode can preview it; this enum only names the roles.
 enum EchoPalette {
-    /// The theme every screen draws from.
+    /// The theme every screen draws from: the one picked in Settings.
     ///
-    /// Hardcoded — there is no way to change it yet. When theme picking
-    /// ships, this becomes a stored preference read at the app root, and
-    /// nothing below it has to change, because no view names a theme.
+    /// Read through `Personalization`, which is observable, so any view that
+    /// uses a theme color in its body redraws when the theme changes — no
+    /// view has to know a theme exists.
     ///
-    /// One caveat for that day. `ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME`
-    /// points at `Purple/Primary`, which is what gives UIKit-backed chrome
-    /// (alerts, confirmation dialogs, `searchable`'s Cancel, text cursors)
-    /// its tint — that chrome never sees the SwiftUI `tint` set at the app
-    /// root. The build setting is resolved by name at compile time, so there
-    /// is exactly one global accent per build: a runtime theme change has to
-    /// set the window's `tintColor` to reach that chrome.
-    static let theme: EchoTheme = .purple
+    /// One caveat. `ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME` points at
+    /// `Purple/Primary`, which is what gives UIKit-backed chrome (alerts,
+    /// confirmation dialogs, `searchable`'s Cancel, text cursors) its tint —
+    /// that chrome never sees the SwiftUI `tint` set at the app root. So the
+    /// app root also sets each window's `tintColor` when the theme changes.
+    static var theme: EchoTheme { Personalization.shared.theme }
 
     // MARK: - From the theme
 
@@ -161,6 +103,9 @@ enum AppearancePreference: String, CaseIterable, Identifiable {
 enum EchoLinks {
     static let repositoryLabel = "github.com/wen-ethan/EchoAssist"
     static let repository = URL(string: "https://\(repositoryLabel)")!
+    /// The privacy policy lives only on the website, so there's one copy to
+    /// keep current. Published from docs/privacy.html.
+    static let privacyPolicy = URL(string: "https://wen-ethan.github.io/EchoAssist/privacy.html")!
 }
 
 /// The app-specific text size override, shared between Settings (which sets
@@ -186,7 +131,11 @@ struct SpeakerLine: Identifiable, Hashable, Codable {
     let text: String
 }
 
-/// Renders a speaker-labeled transcript (bold speaker name + regular body).
+/// Renders a speaker-labeled transcript: the speaker's name in bold accent
+/// color, then what they said. A new paragraph starts after each long pause,
+/// but the name only shows when the speaker changes, so one person talking
+/// in bursts reads as a run of paragraphs rather than "Speaker 1:" on
+/// every line.
 struct SpeakerTranscriptView: View {
     let lines: [SpeakerLine]
     /// Non-empty while the user searches the transcript: every occurrence in
@@ -194,19 +143,51 @@ struct SpeakerTranscriptView: View {
     /// across all lines) equals `currentMatch` gets the stronger color.
     var searchTerm = ""
     var currentMatch = 0
+    /// Who spoke just before the first line, when this view continues a
+    /// transcript drawn elsewhere, so a continuing speaker isn't renamed.
+    var previousSpeaker: String? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            ForEach(Array(zip(lines, firstOrdinals)), id: \.0.id) { line, firstOrdinal in
-                let speaker = Text("\(line.speaker): ").bold()
-                Text("\(speaker)\(highlighted(line.text, firstOrdinal: firstOrdinal))")
-                    .font(.body)
-                    .foregroundStyle(EchoPalette.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .id(line.id)
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(rows, id: \.line.id) { row in
+                let body = highlighted(row.line.text, firstOrdinal: row.firstOrdinal)
+                Group {
+                    if row.showsSpeaker {
+                        let speaker = Text("\(row.line.speaker): ").bold()
+                            .foregroundStyle(EchoPalette.primary)
+                        Text("\(speaker)\(body)")
+                    } else {
+                        Text(body)
+                            .accessibilityLabel("\(row.line.speaker): \(row.line.text)")
+                    }
+                }
+                .font(EchoFont.reading(.body))
+                .foregroundStyle(EchoPalette.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                // A change of speaker gets the full gap; the same speaker
+                // carrying on after a pause, a paragraph's worth.
+                .padding(.top, row.index == 0 ? 0 : (row.showsSpeaker ? 20 : 10))
+                .id(row.line.id)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private struct Row {
+        let index: Int
+        let line: SpeakerLine
+        let firstOrdinal: Int
+        let showsSpeaker: Bool
+    }
+
+    private var rows: [Row] {
+        let ordinals = firstOrdinals
+        return lines.indices.map { index in
+            let before = index == 0 ? previousSpeaker : lines[index - 1].speaker
+            return Row(
+                index: index, line: lines[index], firstOrdinal: ordinals[index],
+                showsSpeaker: before != lines[index].speaker)
+        }
     }
 
     /// Global ordinal of each line's first match, so per-line highlighting

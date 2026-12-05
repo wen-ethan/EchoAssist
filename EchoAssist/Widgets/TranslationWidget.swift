@@ -2,109 +2,107 @@
 //  TranslationWidget.swift
 //  EchoAssist
 //
-//  Liquid Glass translate button that toggles a language dropdown.
+//  Liquid Glass translate pill that opens a language dropdown.
 //
 
 import SwiftUI
 
-/// Languages the recording can be translated into.
-enum TranslationLanguage: String, CaseIterable, Identifiable {
-    case english = "English"
-    case spanish = "Spanish"
-    case french = "French"
-    case german = "German"
-    case mandarin = "Mandarin"
-    case japanese = "Japanese"
-    case korean = "Korean"
-
-    var id: Self { self }
-
-    /// Language tag handed to the Translation framework when this language
-    /// is the translation target.
-    var locale: Locale.Language {
-        switch self {
-        case .english: Locale.Language(identifier: "en")
-        case .spanish: Locale.Language(identifier: "es")
-        case .french: Locale.Language(identifier: "fr")
-        case .german: Locale.Language(identifier: "de")
-        case .mandarin: Locale.Language(identifier: "zh-Hans")
-        case .japanese: Locale.Language(identifier: "ja")
-        case .korean: Locale.Language(identifier: "ko")
-        }
-    }
-}
-
-/// A Liquid Glass "translate" button. Tapping it shows the native
-/// Liquid Glass dropdown for picking a language. When a language is
-/// selected, the label shows its name with a purple highlight; when
-/// none is selected, it greys out to just the translate icon.
+/// A small Liquid Glass "translate" pill, sized to sit in a row of controls
+/// next to the captions-language chip. Tapping it shows the native Liquid
+/// Glass dropdown for picking a language. The first choice is always the
+/// original — "None (Spanish)" for a Spanish transcript — and the rest are
+/// the enabled languages it can be translated into, never its own.
+///
+/// When a translation is selected, the pill shows its name with the accent
+/// highlight; on the original, it greys out to just the translate icon.
 struct TranslationWidget: View {
-    @Binding var language: TranslationLanguage?
+    /// The translation shown, or nil for the original.
+    @Binding var target: AppLanguage?
+    /// The language the transcript is in.
+    let source: AppLanguage
+    /// What it can be translated into.
+    let targets: [AppLanguage]
     /// Swaps the translate icon for a spinner and locks the menu while a
     /// translation is in flight, so a second language can't be queued.
     var isTranslating: Bool = false
+    /// For live captions: how translations are laid out, offered in the
+    /// menu while a translation is on.
+    var display: Binding<LiveTranslationDisplay>? = nil
 
     var body: some View {
-        if let language {
+        if let target {
             menu
                 .menuStyle(.button)
                 .buttonStyle(.glassProminent)
                 .tint(EchoPalette.primaryFill)
-                .accessibilityValue(language.rawValue)
+                .accessibilityValue(target.name)
         } else {
             menu
                 .menuStyle(.button)
                 .buttonStyle(.glass)
                 .tint(.secondary)
+                .accessibilityValue("Original, \(source.name)")
         }
     }
 
     private var menu: some View {
         Menu {
-            Picker("Language", selection: $language) {
-                Text("None").tag(TranslationLanguage?.none)
-                ForEach(TranslationLanguage.allCases) { option in
-                    Text(option.rawValue).tag(TranslationLanguage?.some(option))
+            Picker("Language", selection: $target) {
+                Text("None (\(source.name))").tag(AppLanguage?.none)
+                ForEach(targets) { option in
+                    Text(option.name).tag(AppLanguage?.some(option))
                 }
+            }
+            if targets.isEmpty {
+                Text("Turn on and download languages in Settings → Languages.")
+            }
+            if let display, target != nil {
+                Picker("Show", selection: display) {
+                    ForEach(LiveTranslationDisplay.allCases) { option in
+                        Text(option.label).tag(option)
+                    }
+                }
+                .pickerStyle(.inline)
             }
         } label: {
-            if let language {
-                HStack(spacing: 8) {
-                    if isTranslating {
-                        ProgressView()
-                            .tint(.white)
-                    } else {
-                        Image(systemName: "translate")
-                    }
-                    Text(language.rawValue)
-                }
-                .font(.system(.body, weight: .semibold))
-                .padding(.horizontal, 16)
-                .frame(height: 50)
+            label
+        }
+        .accessibilityLabel(display == nil ? "Translate" : "Live translation")
+        // Blocks taps instead of using .disabled, which would grey the
+        // glassProminent style out; the pill stays tinted while loading.
+        .allowsHitTesting(!isTranslating)
+    }
+
+    /// The glass button styles above supply the pill; this is only what's
+    /// inside it.
+    private var label: some View {
+        HStack(spacing: 4) {
+            if isTranslating {
+                ProgressView()
+                    .controlSize(.mini)
+                    .tint(.white)
             } else {
-                if isTranslating {
-                    ProgressView()
-                        .frame(width: 50, height: 50)
-                } else {
-                    Image(systemName: "translate")
-                        .font(.system(.title3, weight: .semibold))
-                        .frame(width: 50, height: 50)
-                }
+                Image(systemName: "translate")
+            }
+            if let target {
+                Text(target.name)
             }
         }
-        // Blocks taps instead of using .disabled, which would grey the
-        // glassProminent style out; the button stays purple while loading.
-        .allowsHitTesting(!isTranslating)
+        .font(.system(.subheadline, weight: .semibold))
     }
 }
 
 #Preview {
     struct PreviewHost: View {
-        @State private var language: TranslationLanguage?
+        @State private var target: AppLanguage?
         var body: some View {
             ZStack {
                 EchoPalette.surface.ignoresSafeArea()
-                TranslationWidget(language: $language)
+                TranslationWidget(
+                    target: $target,
+                    source: .english,
+                    targets: Array(AppLanguage.catalog.dropFirst().prefix(4))
+                )
             }
         }
     }

@@ -2,273 +2,29 @@
 //  CurrentRecordingScreen.swift
 //  EchoAssist
 //
-//  The live speech-to-caption recording screen. The model pipeline itself
-//  (streaming ASR + streaming speaker diarization) lives in
-//  Support/CaptionEngine.swift; this file owns the microphone and the UI.
+//  The live speech-to-caption recording screen. It only shows and controls
+//  the app-wide RecordingSession (Support/RecordingSession.swift), which owns
+//  the microphone, the model pipeline and saving.
 //
 
-import AVFAudio
-import FluidAudio
 import SwiftUI
 
-@MainActor
-@Observable
-final class LiveCaptioner {
-    /// Closed, speaker-attributed transcript blocks.
-    private(set) var lines: [SpeakerLine] = []
-    /// The speaker block currently growing on screen. Speech keeps appending
-    /// here until another speaker talks or a long pause closes it.
-    private(set) var openBlock: SpeakerLine?
-    /// Words heard but not yet speaker-attributed (the diarizer runs a beat
-    /// behind the transcriber); rendered as the open block's lighter tail.
-    private(set) var pendingLine = ""
-    var statusMessage = "Ready to caption nearby speech."
-    var isListening = false
-    /// True while the speech models are downloading/compiling after a Start
-    /// tap. The Start button is disabled while this is set, and the guard in
-    /// `startListening` makes a second tap a no-op regardless.
-    private(set) var isPreparingModels = false
-    var lastUpdated = Date.now
-
-    private let audioEngine = AVAudioEngine()
-    private let pipeline = CaptionPipeline()
-    private var audioContinuation: AsyncStream<AVAudioPCMBuffer>.Continuation?
-    private var audioTask: Task<Void, Never>?
-    private var modelsReady = false
-    private var isStopping = false
-    /// Speaker of the most recent attributed block, used to detect switches
-    /// so a haptic fires only on an actual change of speaker.
-    private var lastSpeaker: String?
-
-    var hasTranscript: Bool {
-        !lines.isEmpty
-    }
-
-    func toggleListening() {
-        if isListening {
-            stopListening()
-        } else {
-            Task {
-                await startListening()
-            }
-        }
-    }
-
-    func clearTranscript() {
-        lines = []
-        openBlock = nil
-        pendingLine = ""
-        lastSpeaker = nil
-        statusMessage = isListening ? "Listening..." : "Ready to caption nearby speech."
-    }
-
-    func stopListening() {
-        guard isListening, !isStopping else { return }
-        isStopping = true
-
-        audioEngine.stop()
-        audioEngine.inputNode.removeTap(onBus: 0)
-        audioContinuation?.finish()
-        audioContinuation = nil
-        statusMessage = "Finishing captions..."
-
-        // Drain buffered audio and flush the models' tails before isListening
-        // flips, so the auto-save sees the full transcript.
-        Task {
-            await audioTask?.value
-            audioTask = nil
-            await pipeline.finishSession()
-            statusMessage = hasTranscript ? "Captioning paused." : "Ready to caption nearby speech."
-            isStopping = false
-            isListening = false
-        }
-    }
-
-    private func startListening() async {
-        guard !audioEngine.isRunning, !isStopping, !isPreparingModels else { return }
-
-        let canUseMicrophone = await AVAudioApplication.requestRecordPermission()
-        guard canUseMicrophone else {
-            statusMessage = "Microphone access is off. Enable it in Settings to caption speech."
-            return
-        }
-
-        await pipeline.setHandlers(
-            live: { [weak self] block, pending in
-                Task { @MainActor [weak self] in
-                    guard let self else { return }
-                    if let speaker = block?.speaker, speaker != self.lastSpeaker {
-                        // The first speaker of a session isn't a switch.
-                        if self.lastSpeaker != nil {
-                            Haptics.speakerChanged()
-                        }
-                        self.lastSpeaker = speaker
-                    }
-                    self.openBlock = block
-                    self.pendingLine = pending
-                    self.lastUpdated = .now
-                }
-            },
-            blockClosed: { [weak self] block in
-                Task { @MainActor [weak self] in
-                    guard let self else { return }
-                    self.lines.append(block)
-                    self.lastUpdated = .now
-                }
-            }
-        )
-
-        if !modelsReady {
-            let downloads = ModelDownloadCenter.shared
-            downloads.refreshFromDisk()
-            // Downloads happen up front (via the Download Models button or
-            // Settings), never as a side effect of Start — so a session only
-            // ever pays the load/compile cost here, not an 800 MB fetch.
-            guard downloads.allDownloaded else {
-                statusMessage =
-                    downloads.hasIncompleteDownload
-                    ? "The model download didn't finish. Resume it to start captioning."
-                    : "Download the speech models first to start captioning."
-                return
-            }
-            isPreparingModels = true
-            statusMessage = "Preparing speech models…"
-            defer { isPreparingModels = false }
-            do {
-                try await pipeline.prepare { model, progress in
-                    Task { @MainActor in
-                        ModelDownloadCenter.shared.apply(progress, to: model)
-                    }
-                }
-                modelsReady = true
-                ModelDownloadCenter.shared.noteDownloadsSettled()
-            } catch {
-                ModelDownloadCenter.shared.noteDownloadFailed(error.localizedDescription)
-                statusMessage = "Could not load speech models: \(error.localizedDescription)"
-                return
-            }
-        }
-
-        do {
-            try configureAudioSession()
-            await pipeline.resetSession()
-            lastSpeaker = nil
-
-            let inputNode = audioEngine.inputNode
-
-            // Apple's voice processing (noise suppression, echo cancellation,
-            // automatic gain) cleans up the mic feed before it reaches the
-            // models. Best effort — unsupported routes just get raw audio.
-            if !inputNode.isVoiceProcessingEnabled {
-                try? inputNode.setVoiceProcessingEnabled(true)
-            }
-
-            // Read the format only after enabling voice processing — it changes it.
-            let recordingFormat = inputNode.outputFormat(forBus: 0)
-
-            // A sample rate or channel count of 0 means no usable microphone is
-            // available yet (e.g. iOS Simulator, or before the session settles).
-            // Installing a tap with such a format crashes AVAudioEngine, so bail
-            // out gracefully instead.
-            guard recordingFormat.sampleRate > 0, recordingFormat.channelCount > 0 else {
-                statusMessage = "No microphone input available. Connect a mic and make sure access is granted."
-                return
-            }
-
-            let (stream, continuation) = AsyncStream<AVAudioPCMBuffer>.makeStream()
-            audioContinuation = continuation
-            audioTask = Task { [pipeline] in
-                for await buffer in stream {
-                    await pipeline.ingest(buffer)
-                }
-            }
-
-            inputNode.removeTap(onBus: 0)
-            inputNode.installTap(onBus: 0, bufferSize: 4096, format: recordingFormat) { buffer, _ in
-                continuation.yield(buffer)
-            }
-
-            audioEngine.prepare()
-            try audioEngine.start()
-
-            isListening = true
-            statusMessage = "Listening..."
-        } catch {
-            statusMessage = "Could not start captioning: \(error.localizedDescription)"
-            audioContinuation?.finish()
-            audioContinuation = nil
-            audioTask = nil
-        }
-    }
-
-    private func configureAudioSession() throws {
-        let audioSession = AVAudioSession.sharedInstance()
-        // .playAndRecord (rather than .record with .measurement, which bypasses
-        // all input processing) is required for the voice-processing unit that
-        // gives the models noise-suppressed, gain-controlled audio.
-        try audioSession.setCategory(.playAndRecord, mode: .default, options: [.duckOthers, .defaultToSpeaker])
-        try audioSession.setActive(true, options: .notifyOthersOnDeactivation)
-    }
-}
-
 struct CurrentRecordingScreen: View {
-    @Environment(RecordingStore.self) private var store
-    @State private var captioner = LiveCaptioner()
+    @Environment(RecordingSession.self) private var session
     @State private var showSavedAlert = false
+    @State private var translationUnavailable: AppLanguage?
+    @AppStorage(LiveTranslationDisplay.key) private var translationDisplay = LiveTranslationDisplay.both
     /// Status and controls in one row under the captions whenever the screen
     /// is landscape. See `onSplitLayoutChange`.
     @State private var usesSplitLayout = false
     private let downloads = ModelDownloadCenter.shared
+    private let languages = LanguageCenter.shared
 
     /// Stacked like a phone, or — wide and landscape, where height is the
     /// scarce dimension — status and the button sharing a row beneath the
     /// captions.
     private var arrangement: RecordingScreenLayout.Arrangement {
         usesSplitLayout ? .row : .stacked
-    }
-
-    /// Saves the captioned lines as a new recording, confirms with a
-    /// popup, then clears the transcript after a short delay.
-    private func saveRecording() {
-        guard !captioner.lines.isEmpty else { return }
-
-        let canSummarize = TranscriptSummarizer.isAvailable
-        let recording = Recording(
-            title: Date.now.formatted(date: .numeric, time: .shortened),
-            summary: canSummarize
-                ? "Generating summary…"
-                : TranscriptSummarizer.snippet(for: captioner.lines),
-            transcript: captioner.lines
-        )
-        store.add(recording)
-        if canSummarize {
-            summarize(recording)
-        }
-        captioner.statusMessage = "Saved to Past Recordings."
-        showSavedAlert = true
-
-        // Keep the transcript on screen briefly, then clear it.
-        Task {
-            try? await Task.sleep(for: .seconds(3))
-            captioner.clearTranscript()
-        }
-    }
-
-    /// Generates the AI summary in the background and swaps it into the
-    /// saved recording once it lands. Re-fetches by id so a rename (or
-    /// delete) that happened while the model was thinking isn't clobbered.
-    private func summarize(_ recording: Recording) {
-        Task {
-            let summary: String
-            do {
-                summary = try await TranscriptSummarizer.summarize(recording.transcript)
-            } catch {
-                summary = TranscriptSummarizer.snippet(for: recording.transcript)
-            }
-            guard var latest = store.recording(id: recording.id) else { return }
-            latest.summary = summary
-            store.update(latest)
-        }
     }
 
     var body: some View {
@@ -307,11 +63,10 @@ struct CurrentRecordingScreen: View {
                     }
                 }
             }
-            .onChange(of: captioner.isListening) { _, isListening in
-                // When a recording stops, automatically save the transcript.
-                if !isListening {
-                    saveRecording()
-                }
+            // The session saves by itself when a recording stops, however
+            // it was stopped; this only confirms it.
+            .onChange(of: session.saveCount) {
+                showSavedAlert = true
             }
             .alert("Transcript Saved", isPresented: $showSavedAlert) {
                 Button("OK", role: .cancel) {}
@@ -331,105 +86,336 @@ struct CurrentRecordingScreen: View {
         )
     }
 
+    /// One slim line above the captions: what's happening (with the elapsed
+    /// time while recording) on the left, and the two choices that shape the
+    /// captions — their language and a live translation — on the right, in a
+    /// card, the same as the captions below.
     private var header: some View {
-        HStack(spacing: 12) {
-            Image(systemName: captioner.isListening ? "waveform.circle.fill" : "waveform.circle")
-                .font(.system(size: 42))
-                .foregroundStyle(captioner.isListening ? EchoPalette.primary : .secondary)
-                .symbolEffect(.pulse, isActive: captioner.isListening)
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(captioner.isListening ? "Live captions on" : "Live captions off")
-                    .font(.headline)
-                    .foregroundStyle(EchoPalette.textPrimary)
-                Text(headerStatus)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-            }
-
-            Spacer()
+        // Always one row: the chips keep their size and the status text
+        // gives way (shrinking a little, then truncating) when space runs
+        // out on a narrow phone or at large text sizes.
+        HStack(spacing: 10) {
+            statusLine
+            Spacer(minLength: 8)
+            captionOptions
+                .layoutPriority(1)
         }
-        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
         .background(EchoPalette.fillSecondary, in: EchoCard.shape)
     }
 
-    /// The header line tracks the captioner while a session is live or
+    private var statusLine: some View {
+        HStack(spacing: 10) {
+            Image(systemName: headerIcon)
+                .font(.title2)
+                .foregroundStyle(isCaptioning ? EchoPalette.primary : .secondary)
+                .symbolEffect(.pulse, isActive: isCaptioning)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 1) {
+                if session.isListening {
+                    elapsedTime
+                        .font(.headline.monospacedDigit())
+                        .foregroundStyle(EchoPalette.textPrimary)
+                }
+                // The full status when it fits, a one-word version when
+                // the chips leave less room, and nothing — just the icon —
+                // rather than a cut-off "Ready to…".
+                ViewThatFits(in: .horizontal) {
+                    Text(headerStatus)
+                    if let short = shortStatus, short != headerStatus {
+                        Text(short)
+                    }
+                    Color.clear.frame(width: 0, height: 0)
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityValue(headerStatus)
+        }
+    }
+
+    private var captionOptions: some View {
+        HStack(spacing: 8) {
+            languageChip
+            liveTranslateButton
+        }
+        .fixedSize()
+    }
+
+    /// Counts up while captioning; frozen while paused.
+    @ViewBuilder
+    private var elapsedTime: some View {
+        if let elapsed = session.pausedElapsed {
+            Text(Duration.seconds(elapsed).formatted(.time(pattern: .minuteSecond)))
+        } else if let start = session.timerStart {
+            Text(start, style: .timer)
+        }
+    }
+
+    /// The language captions are in. Picked before a recording and locked
+    /// during one; the choice is remembered for next time.
+    private var languageChip: some View {
+        let current = session.isListening ? session.language : languages.recordingLanguage
+        return Menu {
+            Picker("Captions Language", selection: Binding(
+                get: { current.code },
+                set: { languages.defaultLanguageCode = $0 }
+            )) {
+                ForEach(languages.captionLanguages) { language in
+                    Text(language.name).tag(language.code)
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            HStack(spacing: 4) {
+                Text(current.name)
+                if !session.isListening {
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(.caption2, weight: .semibold))
+                }
+            }
+            .font(.system(.subheadline, weight: .semibold))
+            .foregroundStyle(EchoPalette.primary)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.glass)
+        .disabled(session.isListening || session.isPreparingModels)
+        .accessibilityLabel("Captions language")
+        .accessibilityValue(current.name)
+        .task { await languages.refresh() }
+    }
+
+    /// Listening with the mic actually running — not paused.
+    private var isCaptioning: Bool {
+        session.isListening && !session.isPaused
+    }
+
+    private var headerIcon: String {
+        if session.isPaused { return "pause.circle" }
+        return session.isListening ? "waveform.circle.fill" : "waveform.circle"
+    }
+
+    /// The header line tracks the session while it is live or
     /// spinning up; outside of that, the download state takes priority so
     /// "Ready to caption" never shows before the models exist.
     private var headerStatus: String {
-        if captioner.isListening || captioner.isPreparingModels {
-            return captioner.statusMessage
+        if session.isListening || session.isPreparingModels {
+            return session.statusMessage
         }
         if downloads.isDownloading {
             return "Downloading speech models…"
         }
         if !downloads.allDownloaded {
-            return "One-time model download needed before captioning."
+            return "Speech models needed"
         }
-        return captioner.statusMessage
+        return session.statusMessage
+    }
+
+    /// A short form of `headerStatus` for a narrow header.
+    private var shortStatus: String? {
+        let status = headerStatus
+        let forms: [(match: String, short: String)] = [
+            ("Ready", "Ready"),
+            ("Paused", "Paused"),
+            ("Preparing", "Preparing…"),
+            ("Downloading", "Downloading…"),
+            ("models needed", "Models needed"),
+            ("Finishing", "Finishing…"),
+            ("Saved", "Saved"),
+            ("Microphone access", "Mic off"),
+            ("microphone changed", "Paused"),
+            ("Could", "Error"),
+        ]
+        return forms.first { status.localizedCaseInsensitiveContains($0.match) }?.short
     }
 
     private var hasAnyCaption: Bool {
-        !captioner.lines.isEmpty || captioner.openBlock != nil || !captioner.pendingLine.isEmpty
+        !session.lines.isEmpty || session.openBlock != nil || !session.pendingLine.isEmpty
     }
 
     private var captionDisplay: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if !hasAnyCaption {
-                    Text("Tap the microphone to start live captions.")
-                        .font(.system(.largeTitle, design: .rounded, weight: .semibold))
-                        .lineSpacing(8)
+                    Text("Tap Start and captions appear here as people talk.")
+                        .font(.system(.title2, design: .rounded, weight: .semibold))
+                        .lineSpacing(4)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
-                    SpeakerTranscriptView(lines: captioner.lines)
+                    closedLines
 
                     // The growing block: attributed text in black, with the
                     // not-yet-attributed tail appended in a lighter shade so
                     // new speech appears instantly and "solidifies" in place.
-                    if let open = captioner.openBlock {
-                        let speaker = Text("\(open.speaker): ").bold().foregroundStyle(EchoPalette.textPrimary)
-                        let spoken = Text(open.text).foregroundStyle(EchoPalette.textPrimary)
-                        let pending = Text(captioner.pendingLine.isEmpty ? "" : " \(captioner.pendingLine)")
-                            .foregroundStyle(.secondary)
-                        Text("\(speaker)\(spoken)\(pending)")
-                            .font(.body)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                    } else if !captioner.pendingLine.isEmpty {
+                    if let open = session.openBlock {
+                        openBlockView(open)
+                    } else if !session.pendingLine.isEmpty {
                         // Heard speech whose speaker isn't decided yet (the
                         // first second of a session).
-                        Text(captioner.pendingLine)
-                            .font(.body)
+                        Text(session.pendingLine)
+                            .font(EchoFont.reading(.body))
                             .italic()
                             .foregroundStyle(.secondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-
-                    Text("Updated \(captioner.lastUpdated, style: .time)")
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
                 }
             }
             .padding(20)
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
         .background(EchoPalette.fillSecondary, in: EchoCard.shape)
+        .task(id: captionSource.code) {
+            await languages.refreshPairs(from: captionSource.code)
+        }
+        .alert(
+            "Translation Not Downloaded",
+            isPresented: Binding(
+                get: { translationUnavailable != nil },
+                set: { if !$0 { translationUnavailable = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(
+                "Download \(translationUnavailable?.name ?? "the language") in Settings → Languages "
+                    + "to translate captions live."
+            )
+        }
     }
 
-    /// The one primary button, by state: Stop while listening; a locked
-    /// spinner while models download or compile; Download Models until the
-    /// one-time download has happened; Start only once the models are ready.
+    // MARK: - Live translation
+
+    private var translator: LiveTranslator { session.translator }
+
+    /// The language captions are in now, or will be when Start is tapped.
+    private var captionSource: AppLanguage {
+        session.isListening ? session.language : languages.recordingLanguage
+    }
+
+    /// Live translation only offers pairs already downloaded, so turning it
+    /// on never stops for a download prompt mid-conversation.
+    private var liveTargets: [AppLanguage] {
+        languages.enabledLanguages.filter {
+            $0 != captionSource
+                && languages.pairStatus(from: captionSource.code, to: $0.code) == .installed
+        }
+    }
+
+    private var liveTranslateButton: some View {
+        TranslationWidget(
+            target: Binding(
+                get: { translator.target },
+                set: { target in
+                    Task {
+                        if await !session.setLiveTranslation(target), let target {
+                            translationUnavailable = target
+                        }
+                    }
+                }
+            ),
+            source: captionSource,
+            targets: liveTargets,
+            display: $translationDisplay
+        )
+    }
+
+    /// Closed blocks, translated per the display setting. A block whose
+    /// translation hasn't landed yet shows in the original meanwhile.
+    @ViewBuilder
+    private var closedLines: some View {
+        if !translator.isActive {
+            SpeakerTranscriptView(lines: session.lines)
+        } else if translationDisplay == .translationOnly {
+            SpeakerTranscriptView(
+                lines: session.lines.map { line in
+                    SpeakerLine(
+                        id: line.id, speaker: line.speaker,
+                        text: translator.translation(ofBlock: line.text) ?? line.text)
+                })
+        } else {
+            VStack(alignment: .leading, spacing: 20) {
+                ForEach(Array(session.lines.enumerated()), id: \.element.id) { index, line in
+                    VStack(alignment: .leading, spacing: 6) {
+                        SpeakerTranscriptView(
+                            lines: [line],
+                            previousSpeaker: index > 0 ? session.lines[index - 1].speaker : nil)
+                        if let translated = translator.translation(ofBlock: line.text) {
+                            translationText(translated)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func openBlockView(_ open: SpeakerLine) -> some View {
+        // Named only when someone new starts talking, like the closed lines.
+        let speaker =
+            session.lines.last?.speaker == open.speaker
+            ? Text("")
+            : Text("\(open.speaker): ").bold().foregroundStyle(EchoPalette.primary)
+        let pending = session.pendingLine.isEmpty ? "" : " \(session.pendingLine)"
+        let parts = translator.openBlockParts(open.text)
+        return VStack(alignment: .leading, spacing: 6) {
+            if translator.isActive && translationDisplay == .translationOnly {
+                // Finished sentences in translation; the sentence still
+                // being spoken stays in the original, lighter, until done.
+                let done = Text(parts.translated).foregroundStyle(EchoPalette.textPrimary)
+                let gap = parts.translated.isEmpty || parts.untranslated.isEmpty ? "" : " "
+                let rest = Text("\(gap)\(parts.untranslated)\(pending)").foregroundStyle(.secondary)
+                Text("\(speaker)\(done)\(rest)")
+                    .font(EchoFont.reading(.body))
+            } else {
+                let spoken = Text(open.text).foregroundStyle(EchoPalette.textPrimary)
+                let tail = Text(pending).foregroundStyle(.secondary)
+                Text("\(speaker)\(spoken)\(tail)")
+                    .font(EchoFont.reading(.body))
+                if translator.isActive, !parts.translated.isEmpty {
+                    translationText(parts.translated)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func translationText(_ text: String) -> some View {
+        Text(text)
+            .font(EchoFont.reading(.body))
+            .foregroundStyle(EchoPalette.primary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel("Translation: \(text)")
+    }
+
+    /// The one primary button, by state: Stop while listening (with Resume
+    /// beside it while paused); a locked spinner while models download or
+    /// compile; Download Models until the one-time download has happened;
+    /// Start only once the models are ready.
     @ViewBuilder
     private var controls: some View {
-        if captioner.isListening {
-            actionButton("Stop", icon: "stop.fill", tint: .red) {
-                captioner.toggleListening()
+        if session.isPaused {
+            HStack(spacing: 12) {
+                actionButton("Resume", icon: "mic.fill", tint: EchoPalette.primaryFill) {
+                    session.resume()
+                }
+                actionButton("Stop", icon: "stop.fill", tint: .red) {
+                    session.stopListening()
+                }
             }
-        } else if captioner.isPreparingModels {
+        } else if session.isListening {
+            actionButton("Stop", icon: "stop.fill", tint: .red) {
+                session.toggleListening()
+            }
+        } else if session.isPreparingModels {
             lockedButton("Preparing speech models…")
+        } else if session.isImporting {
+            lockedButton("Transcribing an imported file…")
         } else if downloads.isDownloading {
             lockedButton("Downloading models…")
         } else if !downloads.allDownloaded {
@@ -443,7 +429,7 @@ struct CurrentRecordingScreen: View {
             }
         } else {
             actionButton("Start", icon: "mic.fill", tint: EchoPalette.primaryFill) {
-                captioner.toggleListening()
+                session.toggleListening()
             }
         }
     }
@@ -552,6 +538,8 @@ struct RecordingScreenLayout: Layout {
 }
 
 #Preview {
+    let store = RecordingStore()
     CurrentRecordingScreen()
-        .environment(RecordingStore())
+        .environment(store)
+        .environment(RecordingSession(store: store))
 }

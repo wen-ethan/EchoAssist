@@ -7,27 +7,139 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		7FC945C1C154A6BFECC2ECEE /* EchoAssistWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A7A3994F8138B5EDB5BABB39 /* EchoAssistWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		EF90811E2FFEB635005A3F44 /* FluidAudio in Frameworks */ = {isa = PBXBuildFile; productRef = EF90811D2FFEB635005A3F44 /* FluidAudio */; };
+		CC42ADEF6D671ABECF5E7C50 /* EchoAssistShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 9A095C34437D6090500C1BAE /* EchoAssistShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		027410B4DE5006B273F06BF7 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EFA125A12FFD451D008E1DC2 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D93806F4DDB005C7FAA5FB3D;
+			remoteInfo = EchoAssistWidgets;
+		};
+		D8A0A13BC713383E456A9340 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = EFA125A12FFD451D008E1DC2 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CAAB1EDCBCEE77C2F52E94E1;
+			remoteInfo = EchoAssistShare;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		F62989A3E44E7DB454A73ACD /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				7FC945C1C154A6BFECC2ECEE /* EchoAssistWidgets.appex in Embed Foundation Extensions */,
+				CC42ADEF6D671ABECF5E7C50 /* EchoAssistShare.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		A7A3994F8138B5EDB5BABB39 /* EchoAssistWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = EchoAssistWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		EFA125A92FFD451D008E1DC2 /* EchoAssist.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = EchoAssist.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		9A095C34437D6090500C1BAE /* EchoAssistShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = EchoAssistShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		233E602CBAD7B760D47BBB00 /* Exceptions for "EchoAssist" folder in "EchoAssist" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				EchoAssist.entitlements,
+				Info.plist,
+			);
+			target = EFA125A82FFD451D008E1DC2 /* EchoAssist */;
+		};
+		5B8FCDEC7D046E47892783BB /* Exceptions for "EchoAssistWidgets" folder in "EchoAssistWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = D93806F4DDB005C7FAA5FB3D /* EchoAssistWidgets */;
+		};
+		D574A63752DC45A20B64C41A /* Exceptions for "EchoAssistShare" folder in "EchoAssistShare" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				EchoAssistShare.entitlements,
+				Info.plist,
+			);
+			target = CAAB1EDCBCEE77C2F52E94E1 /* EchoAssistShare */;
+		};
+		967E21FDB7B2E463D6A1B9BF /* Exceptions for "Shared" folder in "EchoAssistShare" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				EchoTheme.swift,
+				RecordingActivityAttributes.swift,
+				RecordingIntents.swift,
+			);
+			target = CAAB1EDCBCEE77C2F52E94E1 /* EchoAssistShare */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		2F522C09406E50CE8FDDD19E /* EchoAssistWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				5B8FCDEC7D046E47892783BB /* Exceptions for "EchoAssistWidgets" folder in "EchoAssistWidgets" target */,
+			);
+			path = EchoAssistWidgets;
+			sourceTree = "<group>";
+		};
+		CE793D53D342990A4249697A /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				967E21FDB7B2E463D6A1B9BF /* Exceptions for "Shared" folder in "EchoAssistShare" target */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
 		EFA125AB2FFD451D008E1DC2 /* EchoAssist */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				233E602CBAD7B760D47BBB00 /* Exceptions for "EchoAssist" folder in "EchoAssist" target */,
+			);
 			path = EchoAssist;
+			sourceTree = "<group>";
+		};
+		660E4CE62C1F9ECD244DDDB8 /* EchoAssistShare */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				D574A63752DC45A20B64C41A /* Exceptions for "EchoAssistShare" folder in "EchoAssistShare" target */,
+			);
+			path = EchoAssistShare;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		C86F92EEEC732C4905AD5F35 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		EFA125A62FFD451D008E1DC2 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				EF90811E2FFEB635005A3F44 /* FluidAudio in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F3AD45470FE6C08F85B92A06 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -38,6 +150,9 @@
 			isa = PBXGroup;
 			children = (
 				EFA125AB2FFD451D008E1DC2 /* EchoAssist */,
+				2F522C09406E50CE8FDDD19E /* EchoAssistWidgets */,
+				660E4CE62C1F9ECD244DDDB8 /* EchoAssistShare */,
+				CE793D53D342990A4249697A /* Shared */,
 				EFA125AA2FFD451D008E1DC2 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -46,6 +161,8 @@
 			isa = PBXGroup;
 			children = (
 				EFA125A92FFD451D008E1DC2 /* EchoAssist.app */,
+				A7A3994F8138B5EDB5BABB39 /* EchoAssistWidgets.appex */,
+				9A095C34437D6090500C1BAE /* EchoAssistShare.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -53,6 +170,29 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		D93806F4DDB005C7FAA5FB3D /* EchoAssistWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 9096E9DE282AB5C9543AE66E /* Build configuration list for PBXNativeTarget "EchoAssistWidgets" */;
+			buildPhases = (
+				2469459239E06AB90715152C /* Sources */,
+				C86F92EEEC732C4905AD5F35 /* Frameworks */,
+				D21D74B5AB2B5B90AD2855F5 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				2F522C09406E50CE8FDDD19E /* EchoAssistWidgets */,
+				CE793D53D342990A4249697A /* Shared */,
+			);
+			name = EchoAssistWidgets;
+			packageProductDependencies = (
+			);
+			productName = EchoAssistWidgets;
+			productReference = A7A3994F8138B5EDB5BABB39 /* EchoAssistWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		EFA125A82FFD451D008E1DC2 /* EchoAssist */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = EFA125B42FFD451E008E1DC2 /* Build configuration list for PBXNativeTarget "EchoAssist" */;
@@ -60,12 +200,16 @@
 				EFA125A52FFD451D008E1DC2 /* Sources */,
 				EFA125A62FFD451D008E1DC2 /* Frameworks */,
 				EFA125A72FFD451D008E1DC2 /* Resources */,
+				F62989A3E44E7DB454A73ACD /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				724576885F64EA9746D3FC6D /* PBXTargetDependency */,
+				8A248986E9189654B5D226E8 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
+				CE793D53D342990A4249697A /* Shared */,
 				EFA125AB2FFD451D008E1DC2 /* EchoAssist */,
 			);
 			name = EchoAssist;
@@ -75,6 +219,29 @@
 			productName = EchoAssist;
 			productReference = EFA125A92FFD451D008E1DC2 /* EchoAssist.app */;
 			productType = "com.apple.product-type.application";
+		};
+		CAAB1EDCBCEE77C2F52E94E1 /* EchoAssistShare */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 738002057017F959CAAA0DA1 /* Build configuration list for PBXNativeTarget "EchoAssistShare" */;
+			buildPhases = (
+				2A8CBAFAAF118C11732F55FB /* Sources */,
+				F3AD45470FE6C08F85B92A06 /* Frameworks */,
+				57D1EC163C297BC2FD3409FD /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				660E4CE62C1F9ECD244DDDB8 /* EchoAssistShare */,
+				CE793D53D342990A4249697A /* Shared */,
+			);
+			name = EchoAssistShare;
+			packageProductDependencies = (
+			);
+			productName = EchoAssistShare;
+			productReference = 9A095C34437D6090500C1BAE /* EchoAssistShare.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -86,6 +253,12 @@
 				LastSwiftUpdateCheck = 2660;
 				LastUpgradeCheck = 2660;
 				TargetAttributes = {
+					D93806F4DDB005C7FAA5FB3D = {
+						CreatedOnToolsVersion = 27.2;
+					};
+					CAAB1EDCBCEE77C2F52E94E1 = {
+						CreatedOnToolsVersion = 27.2;
+					};
 					EFA125A82FFD451D008E1DC2 = {
 						CreatedOnToolsVersion = 26.6;
 					};
@@ -109,12 +282,28 @@
 			projectRoot = "";
 			targets = (
 				EFA125A82FFD451D008E1DC2 /* EchoAssist */,
+				D93806F4DDB005C7FAA5FB3D /* EchoAssistWidgets */,
+				CAAB1EDCBCEE77C2F52E94E1 /* EchoAssistShare */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		D21D74B5AB2B5B90AD2855F5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		EFA125A72FFD451D008E1DC2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		57D1EC163C297BC2FD3409FD /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -124,7 +313,21 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		2469459239E06AB90715152C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		EFA125A52FFD451D008E1DC2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2A8CBAFAAF118C11732F55FB /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -133,7 +336,55 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		724576885F64EA9746D3FC6D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D93806F4DDB005C7FAA5FB3D /* EchoAssistWidgets */;
+			targetProxy = 027410B4DE5006B273F06BF7 /* PBXContainerItemProxy */;
+		};
+		8A248986E9189654B5D226E8 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = CAAB1EDCBCEE77C2F52E94E1 /* EchoAssistShare */;
+			targetProxy = D8A0A13BC713383E456A9340 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		23B79738E1F93C9B69F75A6E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = Purple/Primary;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = Purple/Surface;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = PU87MU4QAR;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = EchoAssistWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = EchoAssist;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.echoassist.iosdev.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 		EFA125B22FFD451E008E1DC2 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -258,14 +509,17 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = Purple/Primary;
+				CODE_SIGN_ENTITLEMENTS = EchoAssist/EchoAssist.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = PU87MU4QAR;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = EchoAssist/Info.plist;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "EchoAssist uses the microphone to caption nearby conversations live. Audio is processed on your device and never saved.";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -275,7 +529,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2;
+				MARKETING_VERSION = 2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.echoassist.iosdev;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -297,14 +551,17 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = Purple/Primary;
+				CODE_SIGN_ENTITLEMENTS = EchoAssist/EchoAssist.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = PU87MU4QAR;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = EchoAssist/Info.plist;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "EchoAssist uses the microphone to caption nearby conversations live. Audio is processed on your device and never saved.";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -314,7 +571,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2;
+				MARKETING_VERSION = 2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.echoassist.iosdev;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -331,9 +588,123 @@
 			};
 			name = Release;
 		};
+		F2465E3185B7E60380B787BE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = Purple/Primary;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = Purple/Surface;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = PU87MU4QAR;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = EchoAssistWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = EchoAssist;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.echoassist.iosdev.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		F8D4A4C634463AF9BE17CEAD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = Purple/Primary;
+				CODE_SIGN_ENTITLEMENTS = EchoAssistShare/EchoAssistShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = PU87MU4QAR;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = EchoAssistShare/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = EchoAssist;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.echoassist.iosdev.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		FB3A9943EB52E022A690EE4F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = Purple/Primary;
+				CODE_SIGN_ENTITLEMENTS = EchoAssistShare/EchoAssistShare.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = PU87MU4QAR;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = EchoAssistShare/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = EchoAssist;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.echoassist.iosdev.share;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		9096E9DE282AB5C9543AE66E /* Build configuration list for PBXNativeTarget "EchoAssistWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F2465E3185B7E60380B787BE /* Debug */,
+				23B79738E1F93C9B69F75A6E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		EFA125A42FFD451D008E1DC2 /* Build configuration list for PBXProject "EchoAssist" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -348,6 +719,15 @@
 			buildConfigurations = (
 				EFA125B52FFD451E008E1DC2 /* Debug */,
 				EFA125B62FFD451E008E1DC2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		738002057017F959CAAA0DA1 /* Build configuration list for PBXNativeTarget "EchoAssistShare" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F8D4A4C634463AF9BE17CEAD /* Debug */,
+				FB3A9943EB52E022A690EE4F /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

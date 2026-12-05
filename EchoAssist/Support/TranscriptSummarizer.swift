@@ -19,14 +19,24 @@ enum TranscriptSummarizer {
         return false
     }
 
-    /// Summarizes a transcript in 1-2 sentences. Throws if the model is
-    /// unavailable or generation fails; callers fall back to `snippet(for:)`.
-    static func summarize(_ transcript: [SpeakerLine]) async throws -> String {
+    /// Whether a transcript in this language can be summarized: the model
+    /// is available and handles the language. Summaries are written in the
+    /// recording's own language, so an unsupported one gets a snippet.
+    static func isAvailable(forLanguage code: String) -> Bool {
+        isAvailable && SystemLanguageModel.default.supportsLocale(Locale(identifier: code))
+    }
+
+    /// Summarizes a transcript in 1-2 sentences, in the transcript's own
+    /// language. Throws if the model is unavailable or generation fails;
+    /// callers fall back to `snippet(for:)`.
+    static func summarize(_ transcript: [SpeakerLine], languageCode: String = "en") async throws -> String {
+        let language = AppLanguage.name(for: languageCode)
         let session = LanguageModelSession(
             instructions: """
             You summarize conversation transcripts. Respond with only the summary: \
             1-2 short phrases of plain text describing what was discussed, \
             separated by a semicolon, like: first topic; second topic. \
+            Write the summary in \(language), the language of the transcript. \
             No preamble, no quotes, no bullet points.
             """
         )

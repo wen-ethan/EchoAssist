@@ -30,11 +30,12 @@ struct SettingsScreen: View {
     /// even after the user has backed out of it on a narrower screen.
     @State private var isShowingPage = false
     private let downloads = ModelDownloadCenter.shared
-    private let translation = TranslationLanguageCenter.shared
+    private let languages = LanguageCenter.shared
+    private let personalization = Personalization.shared
 
     /// The subpages Settings leads to.
     private enum SettingsPage: Hashable {
-        case speechModels, translation, privacyPolicy, acknowledgements
+        case speechModels, languages, personalization, acknowledgements
     }
 
     /// Side by side the detail column is never empty: until something is
@@ -71,6 +72,7 @@ struct SettingsScreen: View {
     private var settingsList: some View {
         List {
             captionsSection
+            personalizationSection
             accessibilitySection
             aboutSection
         }
@@ -113,8 +115,8 @@ struct SettingsScreen: View {
     private func page(_ page: SettingsPage) -> some View {
         switch page {
         case .speechModels: ModelDownloadsScreen()
-        case .translation: TranslationLanguagesScreen()
-        case .privacyPolicy: PrivacyPolicyScreen()
+        case .languages: LanguagesScreen()
+        case .personalization: PersonalizationScreen()
         case .acknowledgements: AcknowledgementsScreen()
         }
     }
@@ -151,10 +153,9 @@ struct SettingsScreen: View {
             }
             .onAppear { downloads.refreshFromDisk() }
 
-            pageLink(.translation) {
-                SettingsRowLabel("Translation", subtitle: translation.overallSummary)
+            pageLink(.languages) {
+                SettingsRowLabel("Languages", subtitle: languages.overallSummary)
             }
-            .task { await translation.refresh() }
 
             Toggle(isOn: $hapticsEnabled) {
                 SettingsRowLabel("Haptics", subtitle: "Vibrate when switching speakers")
@@ -162,6 +163,29 @@ struct SettingsScreen: View {
             .tint(EchoPalette.primary)
         } header: {
             Text("Captions")
+        }
+        .listRowBackground(EchoPalette.fillSecondary)
+    }
+
+    /// Theme and reading font, on a page of their own. A one-row section,
+    /// rather than more rows in Accessibility, whose single-cell layout (see
+    /// below) only holds controls that fit inline.
+    private var personalizationSection: some View {
+        Section {
+            pageLink(.personalization) {
+                SettingsRow(
+                    "Theme & Font",
+                    subtitle: "\(personalization.theme.displayName) · "
+                        + personalization.readingFont.displayName
+                ) {
+                    Circle()
+                        .fill(EchoPalette.primaryFill)
+                        .frame(width: 20, height: 20)
+                        .accessibilityHidden(true)
+                }
+            }
+        } header: {
+            Text("Personalization")
         }
         .listRowBackground(EchoPalette.fillSecondary)
     }
@@ -297,12 +321,24 @@ struct SettingsScreen: View {
         }
     }
 
+    /// A row that opens a web page, marked with an outward arrow so it reads
+    /// as leaving the app.
+    private func externalLink(_ title: String, to url: URL) -> some View {
+        Link(destination: url) {
+            HStack {
+                Text(title)
+                    .foregroundStyle(EchoPalette.textPrimary)
+                Spacer()
+                Image(systemName: "arrow.up.right")
+                    .font(.system(.footnote, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
     private var aboutSection: some View {
         Section {
-            pageLink(.privacyPolicy) {
-                Text("Privacy Policy")
-                    .foregroundStyle(EchoPalette.textPrimary)
-            }
+            externalLink("Privacy Policy", to: EchoLinks.privacyPolicy)
 
             pageLink(.acknowledgements) {
                 Text("Acknowledgements")
@@ -316,16 +352,7 @@ struct SettingsScreen: View {
                     .foregroundStyle(EchoPalette.textPrimary)
             }
 
-            Link(destination: EchoLinks.repository) {
-                HStack {
-                    Text("Source Code on GitHub")
-                        .foregroundStyle(EchoPalette.textPrimary)
-                    Spacer()
-                    Image(systemName: "arrow.up.right")
-                        .font(.system(.footnote, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                }
-            }
+            externalLink("Source Code on GitHub", to: EchoLinks.repository)
         } header: {
             Text("About")
         } footer: {

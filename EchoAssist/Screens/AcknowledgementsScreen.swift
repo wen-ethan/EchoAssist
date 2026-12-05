@@ -22,6 +22,7 @@ struct AcknowledgementsScreen: View {
             librarySection
             modelsSection
             bundledCodeSection
+            fontsSection
             licenseTextsSection
         }
         .listStyle(.insetGrouped)
@@ -99,11 +100,29 @@ struct AcknowledgementsScreen: View {
         .listRowBackground(EchoPalette.fillSecondary)
     }
 
+    /// Fonts bundled in the app for captions and transcripts. The OFL asks
+    /// for the copyright notice to travel with the font, so it's the footer.
+    private var fontsSection: some View {
+        Section {
+            AcknowledgementLink(
+                "Atkinson Hyperlegible",
+                subtitle: "Braille Institute of America · SIL Open Font License 1.1",
+                destination: Acknowledgement.atkinson
+            )
+        } header: {
+            Text("Fonts")
+        } footer: {
+            Text("Copyright 2020 Braille Institute of America, Inc.")
+        }
+        .listRowBackground(EchoPalette.fillSecondary)
+    }
+
     private var licenseTextsSection: some View {
         Section {
             AcknowledgementLink("Apache License 2.0", destination: Acknowledgement.apacheLicense)
             AcknowledgementLink("CC BY 4.0", destination: Acknowledgement.ccByLicense)
             AcknowledgementLink("NVIDIA Open Model License", destination: Acknowledgement.nvidiaLicense)
+            AcknowledgementLink("SIL Open Font License 1.1", destination: Acknowledgement.oflLicense)
         } header: {
             Text("License Texts")
         }
@@ -149,10 +168,13 @@ private enum Acknowledgement {
     static let parakeet = url("https://huggingface.co/FluidInference/parakeet-unified-en-0.6b-coreml")
     static let sortformer = url("https://huggingface.co/FluidInference/diar-streaming-sortformer-coreml")
 
+    static let atkinson = url("https://www.brailleinstitute.org/freefont/")
+
     static let apacheLicense = url("https://www.apache.org/licenses/LICENSE-2.0")
     static let ccByLicense = url("https://creativecommons.org/licenses/by/4.0/")
     static let nvidiaLicense = url(
         "https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/")
+    static let oflLicense = url("https://openfontlicense.org/open-font-license-official-text/")
 
     /// Verbatim from FluidAudio's ThirdPartyLicenses/fastcluster-LICENSE.md.
     static let fastclusterNotice = """

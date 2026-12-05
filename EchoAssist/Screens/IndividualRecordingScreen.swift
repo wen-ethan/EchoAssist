@@ -17,14 +17,9 @@ struct IndividualRecordingScreen: View {
     /// Global ordinal (across all transcript lines) of the selected search
     /// match — the one shown highlighted in orange and scrolled to.
     @State private var currentMatchIndex = 0
-    @State private var language: TranslationLanguage? = .english
+    /// The translation shown, or nil for the original.
+    @State private var target: AppLanguage?
     @State private var translationConfig: TranslationSession.Configuration?
-    /// Finished translations, kept for this visit so re-picking a language is
-    /// instant. Only the translated *text* is cached, positionally matched to
-    /// `recording.transcript`; speaker names are read live from the transcript
-    /// when the lines are built, so renaming a speaker shows up in every
-    /// language instead of only the untranslated one.
-    @State private var translations: [TranslationLanguage: [String]] = [:]
     @State private var isTranslating = false
     @State private var translationError: String?
     @State private var isRenaming = false
@@ -36,19 +31,21 @@ struct IndividualRecordingScreen: View {
         _recording = State(initialValue: recording)
     }
 
-    /// Plain-text export of the recording: title, summary, and full transcript.
-    private var exportText: String {
-        var lines = [recording.title, "", recording.summary, ""]
-        lines += recording.transcript.map { "\($0.speaker): \($0.text)" }
-        return lines.joined(separator: "\n")
+    private let languages = LanguageCenter.shared
+
+    private var sourceLanguage: AppLanguage {
+        AppLanguage.forCode(recording.sourceLanguage)
     }
 
-    /// The transcript in the selected language. The recording is captioned
-    /// in English, so English (or no selection) shows the original; other
-    /// languages show their cached translation once it lands.
+    /// The transcript in the selected language: the original, or its saved
+    /// translation once it lands. Translations are saved on the recording,
+    /// so a language is only ever translated once. Only the translated
+    /// *text* is kept, positionally matched to `recording.transcript`;
+    /// speaker names are read live from the transcript when the lines are
+    /// built, so renaming a speaker shows up in every language.
     private var displayedTranscript: [SpeakerLine] {
-        guard let language, language != .english,
-              let texts = translations[language],
+        guard let target,
+              let texts = recording.savedTranslations?[target.code],
               texts.count == recording.transcript.count
         else { return recording.transcript }
         // Keep each line's original id so search scroll targets survive a
@@ -79,15 +76,8 @@ struct IndividualRecordingScreen: View {
         ScrollView {
             ScrollViewReader { proxy in
                 VStack(alignment: .leading, spacing: 20) {
-                    // AI-generated summary, centered per the mockup.
-                    Text(recording.summary)
-                        .font(.body)
-                        .foregroundStyle(EchoPalette.textPrimary)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity, alignment: .center)
+                    header
                         .padding(.top, 8)
-
-                    Divider()
 
                     SpeakerTranscriptView(
                         lines: displayedTranscript,
@@ -116,26 +106,31 @@ struct IndividualRecordingScreen: View {
         .background(EchoPalette.surface.ignoresSafeArea())
         .safeAreaBar(edge: .bottom) {
             // While searching, the bottom bar becomes the match navigator —
-            // like Safari's find-on-page bar replacing the toolbar.
-            if searchTerm.isEmpty {
-                TranslationWidget(language: $language, isTranslating: isTranslating)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 8)
-            } else {
+            // like Safari's find-on-page bar.
+            if !searchTerm.isEmpty {
                 matchNavigator
             }
         }
-        .onChange(of: language) { _, selected in
-            guard let selected, selected != .english, translations[selected] == nil else { return }
-            let target = selected.locale
-            if translationConfig?.target == target {
+        .onChange(of: store.recording(id: recording.id)) { _, saved in
+            // Picks up changes made elsewhere — a rename from the list's
+            // swipe actions while this is open beside it — so the next save
+            // here doesn't put the old title back.
+            if let saved, saved != recording { recording = saved }
+        }
+        .task {
+            // Which pairs iOS can translate, so the menu hides the rest.
+            await languages.refreshPairs(from: recording.sourceLanguage)
+        }
+        .onChange(of: target) { _, selected in
+            guard let selected, recording.savedTranslations?[selected.code] == nil else { return }
+            let targetLanguage = selected.translationLanguage
+            if translationConfig?.target == targetLanguage {
                 // Same pair as a previous (failed) attempt: a fresh session
                 // only starts if the configuration is invalidated.
                 translationConfig?.invalidate()
             } else {
                 translationConfig = TranslationSession.Configuration(
-                    source: Locale.Language(identifier: "en"), target: target)
+                    source: sourceLanguage.translationLanguage, target: targetLanguage)
             }
         }
         .translationTask(translationConfig) { session in
@@ -168,7 +163,7 @@ struct IndividualRecordingScreen: View {
             // down in the menu.
             ToolbarItem(placement: .topBarTrailing) {
                 ShareLink(
-                    item: exportText,
+                    item: recording.exportText,
                     preview: SharePreview(recording.title)
                 ) {
                     Image(systemName: "square.and.arrow.up")
@@ -208,6 +203,33 @@ struct IndividualRecordingScreen: View {
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
+                // Attached to the button it came from, so the confirmation
+                // points at the ⋯ menu instead of floating at the bottom.
+                .confirmationDialog(
+                    "Delete this recording?",
+                    isPresented: $isConfirmingDelete,
+                    titleVisibility: .visible
+                ) {
+                    Button("Delete", role: .destructive) {
+                        // Let the confirmation finish closing, go back to the
+                        // list, then delete there, so the card is seen
+                        // sliding out — and the confirmation doesn't flash
+                        // back during the pop.
+                        let deleted = recording
+                        isConfirmingDelete = false
+                        Task {
+                            try? await Task.sleep(for: .milliseconds(300))
+                            dismiss()
+                            try? await Task.sleep(for: .milliseconds(400))
+                            withAnimation(.smooth) {
+                                store.delete(deleted)
+                            }
+                        }
+                    }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("“\(recording.title)” and its transcript will be removed from this iPhone.")
+                }
             }
         }
         .alert("Rename Recording", isPresented: $isRenaming) {
@@ -219,17 +241,6 @@ struct IndividualRecordingScreen: View {
                 recording.title = trimmed
                 store.update(recording)
             }
-        }
-        .confirmationDialog(
-            "Delete this recording?",
-            isPresented: $isConfirmingDelete,
-            titleVisibility: .visible
-        ) {
-            Button("Delete", role: .destructive) {
-                store.delete(recording)
-                dismiss()
-            }
-            Button("Cancel", role: .cancel) {}
         }
         .sheet(isPresented: $isRenamingSpeakers) {
             SpeakerRenameSheet(speakers: speakers, onSave: renameSpeakers)
@@ -245,6 +256,93 @@ struct IndividualRecordingScreen: View {
         } message: {
             Text(translationError ?? "")
         }
+    }
+
+    /// A card at the top, laid out like the recording screen's: when and
+    /// how long on the left, the translate pill on the right, and the
+    /// summary underneath.
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            // One row, like the recording screen: the pill keeps its size
+            // and the details give way when space runs out.
+            HStack(spacing: 10) {
+                detailsLine
+                Spacer(minLength: 8)
+                translateChip
+                    .layoutPriority(1)
+            }
+
+            Divider()
+
+            Text(displayedSummary)
+                .font(EchoFont.reading(.body))
+                .foregroundStyle(
+                    recording.summary == Recording.summaryPlaceholder
+                        ? Color.secondary : EchoPalette.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .background(EchoPalette.fillSecondary, in: EchoCard.shape)
+    }
+
+    private var detailsLine: some View {
+        HStack(spacing: 10) {
+            Image(systemName: recording.isImported ? "doc.circle" : "waveform.circle")
+                .font(.title2)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(recording.date.formatted(date: .abbreviated, time: .omitted))
+                    .font(.headline)
+                    .foregroundStyle(EchoPalette.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                // Drops details from the end instead of cutting one off
+                // mid-word when the pill leaves less room.
+                ViewThatFits(in: .horizontal) {
+                    ForEach(subtitleCandidates, id: \.self) { Text($0) }
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    /// Time, length and source, or what's happening while a translation
+    /// runs — longest first, each one a detail shorter, ending with the
+    /// time alone.
+    private var subtitleCandidates: [String] {
+        if isTranslating, let target {
+            return ["Translating to \(target.name)…", "Translating…"]
+        }
+        var parts = [recording.date.formatted(date: .omitted, time: .shortened)]
+        if let duration = recording.duration, duration >= 1 {
+            parts.append(Duration.seconds(duration).formatted(
+                .units(allowed: [.hours, .minutes, .seconds], width: .abbreviated,
+                       maximumUnitCount: 2)))
+        }
+        if case .imported(let fileName) = recording.origin {
+            parts.append("From \(fileName)")
+        } else {
+            parts.append(sourceLanguage.name)
+        }
+        return (1...parts.count).reversed().map {
+            parts.prefix($0).joined(separator: " · ")
+        }
+    }
+
+    private var translateChip: some View {
+        TranslationWidget(
+            target: $target,
+            source: sourceLanguage,
+            targets: languages.translationTargets(from: recording.sourceLanguage),
+            isTranslating: isTranslating
+        )
+        .fixedSize()
     }
 
     /// The line each search match lives on, in match order — element `i` is
@@ -307,29 +405,58 @@ struct IndividualRecordingScreen: View {
         }
     }
 
-    /// Batch-translates every transcript line into the selected language and
-    /// caches the result. Speaker names stay untranslated; only the spoken
-    /// text goes through the session.
+    /// The summary in the selected language, when it has been translated.
+    private var displayedSummary: String {
+        guard let target, let summary = recording.savedSummaryTranslations?[target.code]
+        else { return recording.summary }
+        return summary
+    }
+
+    private static let summaryRequestID = "summary"
+
+    /// Batch-translates every transcript line, and the summary, into the
+    /// selected language and saves the result on the recording. Speaker
+    /// names stay untranslated; only the spoken text goes through the
+    /// session.
     private func translateTranscript(with session: TranslationSession) async {
-        guard let target = language, target != .english else { return }
+        guard let target else { return }
         isTranslating = true
         defer { isTranslating = false }
         do {
-            let requests = recording.transcript.enumerated().map { index, line in
+            var requests = recording.transcript.enumerated().map { index, line in
                 TranslationSession.Request(
                     sourceText: line.text, clientIdentifier: String(index))
             }
-            // Falls back to the original text for any line the session skips,
-            // keeping the cache positionally aligned with the transcript.
-            var texts = recording.transcript.map(\.text)
-            for response in try await session.translations(from: requests) {
-                guard let id = response.clientIdentifier, let index = Int(id) else { continue }
-                texts[index] = response.targetText
+            // A summary still being written would be saved translated as the
+            // placeholder, so it waits for a later visit.
+            let translatesSummary = recording.summary != Recording.summaryPlaceholder
+            if translatesSummary {
+                requests.append(
+                    TranslationSession.Request(
+                        sourceText: recording.summary, clientIdentifier: Self.summaryRequestID))
             }
-            translations[target] = texts
+            // Falls back to the original text for any line the session skips,
+            // keeping the saved lines positionally aligned with the transcript.
+            var texts = recording.transcript.map(\.text)
+            var summary: String?
+            for response in try await session.translations(from: requests) {
+                guard let id = response.clientIdentifier else { continue }
+                if id == Self.summaryRequestID {
+                    summary = response.targetText
+                } else if let index = Int(id), texts.indices.contains(index) {
+                    texts[index] = response.targetText
+                }
+            }
+            recording.savedTranslations = (recording.savedTranslations ?? [:])
+                .merging([target.code: texts]) { $1 }
+            if let summary {
+                recording.savedSummaryTranslations = (recording.savedSummaryTranslations ?? [:])
+                    .merging([target.code: summary]) { $1 }
+            }
+            store.update(recording)
         } catch {
             translationError = error.localizedDescription
-            language = .english
+            self.target = nil
         }
     }
 }

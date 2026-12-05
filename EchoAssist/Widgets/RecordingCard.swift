@@ -18,12 +18,20 @@ struct RecordingCard: View {
     var body: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(recording.title)
-                    .font(.system(.title3, weight: .bold))
-                    .foregroundStyle(EchoPalette.textPrimary)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(recording.title)
+                        .font(.system(.title3, weight: .bold))
+                        .foregroundStyle(EchoPalette.textPrimary)
+                    if recording.isImported {
+                        Image(systemName: "square.and.arrow.down")
+                            .font(.system(.subheadline, weight: .semibold))
+                            .foregroundStyle(EchoPalette.primary)
+                            .accessibilityLabel("Imported")
+                    }
+                }
 
                 Text(recording.summary)
-                    .font(.subheadline)
+                    .font(EchoFont.reading(.subheadline))
                     .foregroundStyle(EchoPalette.textPrimary)
                     .lineLimit(2)
             }
