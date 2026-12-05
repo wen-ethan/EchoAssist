@@ -114,9 +114,9 @@ struct LanguagesScreen: View {
                 }
                 if center.supportsFastTranslation {
                     Text(
-                        "Languages marked Low-latency translation have iOS's faster model, which "
-                            + "keeps live translation closer to the speaker. The others use the "
-                            + "standard model, which can trail a little behind."
+                        "Low-latency translation means live captions translate with the "
+                            + "on-device model built for speed, so the translation keeps up with "
+                            + "the speaker. It comes with each language's translation download."
                     )
                 }
                 if center.hasCaptionLimitReached {

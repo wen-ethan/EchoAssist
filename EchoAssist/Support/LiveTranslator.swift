@@ -69,9 +69,10 @@ final class LiveTranslator {
         return false
     }
 
-    /// The low-latency model first, when the system has it, then the
-    /// standard one. The Languages screen checks the standard model, so a
-    /// pair can be downloaded there while the low-latency one isn't.
+    /// The low-latency strategy first (iOS 26.4+, the traditional on-device
+    /// models), then the default one, which may use Apple Intelligence
+    /// models. Either can report not ready for a pair the Languages screen
+    /// shows as downloaded, so both are tried.
     private static func candidateSessions(
         from source: AppLanguage, to target: AppLanguage
     ) -> [TranslationSession] {

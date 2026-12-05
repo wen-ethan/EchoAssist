@@ -151,16 +151,17 @@ final class LanguageCenter {
     private var reservedSpeechKeys: Set<String> = []
 
     private let availability = LanguageAvailability()
-    /// The same check for iOS's low-latency translation model (iOS 26.4+),
-    /// which live captions use when it's there.
+    /// The same check for the low-latency strategy (iOS 26.4+): the
+    /// traditional on-device models, which live captions prefer for speed.
+    /// The default strategy may use Apple Intelligence models instead.
     private let fastAvailability: LanguageAvailability? = {
         if #available(iOS 26.4, *) {
             return LanguageAvailability(preferredStrategy: .lowLatency)
         }
         return nil
     }()
-    /// Languages whose low-latency model is downloaded, from
-    /// `defaultLanguageCode`.
+    /// Languages the low-latency strategy can translate into right now,
+    /// from `defaultLanguageCode`.
     private(set) var fastTranslationCodes: Set<String> = []
 
     private init() {
@@ -187,12 +188,12 @@ final class LanguageCenter {
     }
 
     /// Whether live captions can translate into this language with the
-    /// low-latency model, rather than the standard one.
+    /// low-latency strategy.
     func hasFastTranslation(for language: AppLanguage) -> Bool {
         fastTranslationCodes.contains(language.code)
     }
 
-    /// Whether this iOS has the low-latency model at all.
+    /// Whether this iOS has the low-latency strategy at all.
     var supportsFastTranslation: Bool { fastAvailability != nil }
 
     /// Enabled languages with captions ready — what a recording or an import
