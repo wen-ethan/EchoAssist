@@ -91,21 +91,15 @@ struct CurrentRecordingScreen: View {
     /// captions — their language and a live translation — on the right, in a
     /// card, the same as the captions below.
     private var header: some View {
-        // Side by side when it fits; on a narrow phone, with a long status
-        // or at large text sizes, the chips move under the status instead
-        // of squeezing it.
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 10) {
-                statusLine
-                Spacer(minLength: 12)
-                captionOptions
-            }
-            VStack(alignment: .leading, spacing: 10) {
-                statusLine
-                captionOptions
-            }
+        // Always one row: the chips keep their size and the status text
+        // gives way (shrinking a little, then truncating) when space runs
+        // out on a narrow phone or at large text sizes.
+        HStack(spacing: 10) {
+            statusLine
+            Spacer(minLength: 8)
+            captionOptions
+                .layoutPriority(1)
         }
-        // Full width like the captions card, even when the chips wrap.
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .background(EchoPalette.fillSecondary, in: EchoCard.shape)
@@ -128,6 +122,8 @@ struct CurrentRecordingScreen: View {
                 Text(headerStatus)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
             .accessibilityElement(children: .combine)
         }
@@ -297,8 +293,7 @@ struct CurrentRecordingScreen: View {
             ),
             source: captionSource,
             targets: liveTargets,
-            display: $translationDisplay,
-            style: .chip
+            display: $translationDisplay
         )
     }
 
@@ -330,7 +325,7 @@ struct CurrentRecordingScreen: View {
     }
 
     private func openBlockView(_ open: SpeakerLine) -> some View {
-        let speaker = Text("\(open.speaker): ").bold().foregroundStyle(EchoPalette.textPrimary)
+        let speaker = Text("\(open.speaker): ").bold().foregroundStyle(EchoPalette.primary)
         let pending = session.pendingLine.isEmpty ? "" : " \(session.pendingLine)"
         let parts = translator.openBlockParts(open.text)
         return VStack(alignment: .leading, spacing: 6) {

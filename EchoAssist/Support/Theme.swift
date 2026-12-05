@@ -131,7 +131,8 @@ struct SpeakerLine: Identifiable, Hashable, Codable {
     let text: String
 }
 
-/// Renders a speaker-labeled transcript (bold speaker name + regular body).
+/// Renders a speaker-labeled transcript (bold speaker name in the accent
+/// color + regular body).
 struct SpeakerTranscriptView: View {
     let lines: [SpeakerLine]
     /// Non-empty while the user searches the transcript: every occurrence in
@@ -144,6 +145,7 @@ struct SpeakerTranscriptView: View {
         VStack(alignment: .leading, spacing: 20) {
             ForEach(Array(zip(lines, firstOrdinals)), id: \.0.id) { line, firstOrdinal in
                 let speaker = Text("\(line.speaker): ").bold()
+                    .foregroundStyle(EchoPalette.primary)
                 Text("\(speaker)\(highlighted(line.text, firstOrdinal: firstOrdinal))")
                     .font(EchoFont.reading(.body))
                     .foregroundStyle(EchoPalette.textPrimary)

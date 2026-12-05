@@ -59,21 +59,40 @@ final class LiveTranslator {
     /// pair isn't installed, in which case translation stays off.
     func start(from source: AppLanguage, to target: AppLanguage) async -> Bool {
         stop()
-        let session: TranslationSession
+        for session in Self.candidateSessions(from: source, to: target)
+        where await Self.canTranslate(with: session) {
+            self.session = session
+            self.source = source
+            self.target = target
+            return true
+        }
+        return false
+    }
+
+    /// The low-latency model first, when the system has it, then the
+    /// standard one. The Languages screen checks the standard model, so a
+    /// pair can be downloaded there while the low-latency one isn't.
+    private static func candidateSessions(
+        from source: AppLanguage, to target: AppLanguage
+    ) -> [TranslationSession] {
+        let standard = TranslationSession(
+            installedSource: source.translationLanguage, target: target.translationLanguage)
         if #available(iOS 26.4, *) {
-            session = TranslationSession(
+            let fast = TranslationSession(
                 installedSource: source.translationLanguage,
                 target: target.translationLanguage,
                 preferredStrategy: .lowLatency)
-        } else {
-            session = TranslationSession(
-                installedSource: source.translationLanguage, target: target.translationLanguage)
+            return [fast, standard]
         }
-        guard await session.isReady else { return false }
-        self.session = session
-        self.source = source
-        self.target = target
-        return true
+        return [standard]
+    }
+
+    /// `isReady` can say no for a pair that translates fine, so a short
+    /// test translation has the last word. It also loads the model, so the
+    /// first caption doesn't wait for it.
+    private static func canTranslate(with session: TranslationSession) async -> Bool {
+        if await session.isReady { return true }
+        return (try? await session.translate("OK")) != nil
     }
 
     func stop() {

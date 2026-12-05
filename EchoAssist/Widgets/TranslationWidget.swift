@@ -2,17 +2,18 @@
 //  TranslationWidget.swift
 //  EchoAssist
 //
-//  Liquid Glass translate button that toggles a language dropdown.
+//  Liquid Glass translate pill that opens a language dropdown.
 //
 
 import SwiftUI
 
-/// A Liquid Glass "translate" button. Tapping it shows the native Liquid
+/// A small Liquid Glass "translate" pill, sized to sit in a row of controls
+/// next to the captions-language chip. Tapping it shows the native Liquid
 /// Glass dropdown for picking a language. The first choice is always the
 /// original — "None (Spanish)" for a Spanish transcript — and the rest are
 /// the enabled languages it can be translated into, never its own.
 ///
-/// When a translation is selected, the label shows its name with the accent
+/// When a translation is selected, the pill shows its name with the accent
 /// highlight; on the original, it greys out to just the translate icon.
 struct TranslationWidget: View {
     /// The translation shown, or nil for the original.
@@ -27,15 +28,6 @@ struct TranslationWidget: View {
     /// For live captions: how translations are laid out, offered in the
     /// menu while a translation is on.
     var display: Binding<LiveTranslationDisplay>? = nil
-    var style: Style = .glass
-
-    enum Style {
-        /// A Liquid Glass button, floating over a transcript.
-        case glass
-        /// A small glass pill matching the captions-language chip, for a
-        /// row of controls.
-        case chip
-    }
 
     var body: some View {
         if let target {
@@ -73,41 +65,17 @@ struct TranslationWidget: View {
                 .pickerStyle(.inline)
             }
         } label: {
-            if style == .chip {
-                chipLabel
-            } else if let target {
-                HStack(spacing: 8) {
-                    if isTranslating {
-                        ProgressView()
-                            .tint(.white)
-                    } else {
-                        Image(systemName: "translate")
-                    }
-                    Text(target.name)
-                }
-                .font(.system(.body, weight: .semibold))
-                .padding(.horizontal, 16)
-                .frame(height: 50)
-            } else {
-                if isTranslating {
-                    ProgressView()
-                        .frame(width: 50, height: 50)
-                } else {
-                    Image(systemName: "translate")
-                        .font(.system(.title3, weight: .semibold))
-                        .frame(width: 50, height: 50)
-                }
-            }
+            label
         }
-        .accessibilityLabel(style == .chip ? "Live translation" : "Translate")
+        .accessibilityLabel(display == nil ? "Translate" : "Live translation")
         // Blocks taps instead of using .disabled, which would grey the
-        // glassProminent style out; the button stays tinted while loading.
+        // glassProminent style out; the pill stays tinted while loading.
         .allowsHitTesting(!isTranslating)
     }
 
     /// The glass button styles above supply the pill; this is only what's
     /// inside it.
-    private var chipLabel: some View {
+    private var label: some View {
         HStack(spacing: 4) {
             if isTranslating {
                 ProgressView()

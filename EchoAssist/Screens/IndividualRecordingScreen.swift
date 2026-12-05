@@ -248,16 +248,13 @@ struct IndividualRecordingScreen: View {
     /// summary underneath.
     private var header: some View {
         VStack(alignment: .leading, spacing: 14) {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) {
-                    detailsLine
-                    Spacer(minLength: 12)
-                    translateChip
-                }
-                VStack(alignment: .leading, spacing: 10) {
-                    detailsLine
-                    translateChip
-                }
+            // One row, like the recording screen: the pill keeps its size
+            // and the details give way when space runs out.
+            HStack(spacing: 10) {
+                detailsLine
+                Spacer(minLength: 8)
+                translateChip
+                    .layoutPriority(1)
             }
 
             Divider()
@@ -282,9 +279,11 @@ struct IndividualRecordingScreen: View {
                 .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text(recording.date.formatted(date: .abbreviated, time: .shortened))
+                Text(recording.date.formatted(date: .abbreviated, time: .omitted))
                     .font(.headline)
                     .foregroundStyle(EchoPalette.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 Text(detailsSubtitle)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -295,12 +294,13 @@ struct IndividualRecordingScreen: View {
         }
     }
 
-    /// Length and source, or what's happening while a translation runs.
+    /// Time, length and source, or what's happening while a translation
+    /// runs.
     private var detailsSubtitle: String {
         if isTranslating, let target {
             return "Translating to \(target.name)…"
         }
-        var parts: [String] = []
+        var parts = [recording.date.formatted(date: .omitted, time: .shortened)]
         if let duration = recording.duration, duration >= 1 {
             parts.append(Duration.seconds(duration).formatted(
                 .units(allowed: [.hours, .minutes, .seconds], width: .abbreviated,
@@ -319,8 +319,7 @@ struct IndividualRecordingScreen: View {
             target: $target,
             source: sourceLanguage,
             targets: languages.translationTargets(from: recording.sourceLanguage),
-            isTranslating: isTranslating,
-            style: .chip
+            isTranslating: isTranslating
         )
         .fixedSize()
     }
