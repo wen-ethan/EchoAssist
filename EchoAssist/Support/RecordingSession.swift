@@ -7,8 +7,8 @@
 //  saves the transcript when a recording stops.
 //
 //  It lives at the app root rather than inside the recording screen so that
-//  anything can start or stop a recording — the screen today, and later the
-//  Live Activity's Stop button and the Watch — and so a recording doesn't
+//  anything can start or stop a recording — the screen, the Live Activity's
+//  Stop button, or the Start Captioning control — and so a recording doesn't
 //  depend on any one view staying alive.
 //
 //  While recording it also:

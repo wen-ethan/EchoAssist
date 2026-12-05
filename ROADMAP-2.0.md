@@ -19,7 +19,7 @@ Everything below ships together as **one 2.0 release**. The milestones set the o
 | 3 | Import audio | 0 | M |
 | 4 | Languages: settings, source language, non-English transcription | 0 | L |
 | 5 | Live translation | 4 | M |
-| 6 | Apple Watch companion | 2 | M–L |
+| 6 | ~~Apple Watch companion~~ (built, then dropped) | 2 | M–L |
 
 Milestones 0 and 1 can run in parallel. Run the two early tests (4a, the speech model comparison, and the Watch background-start check in Milestone 6) alongside Milestone 0, since their results shape later work.
 
@@ -267,7 +267,9 @@ Store the live translation in `savedTranslations` so the saved recording opens a
 
 ---
 
-## Milestone 6 — Apple Watch companion
+## Milestone 6 — Apple Watch companion (dropped)
+
+> **Dropped on December 4, 2026.** It was built (commit `074dcc3`) and then removed before release: it didn't add enough over the phone screen and the Live Activity to be worth keeping. It can be restored from git history. The notes below record what it did.
 
 ### Approach
 
@@ -312,13 +314,13 @@ Using the Watch's own mic, or running models on the Watch. The models are about 
   - performance on the oldest supported iPhone
 - **Accessibility:**
   - VoiceOver labels for every new icon and control
-  - the Live Activity and Watch screens at large text sizes
+  - the Live Activity at large text sizes
   - contrast for every theme
 - **Privacy:** update the policy page, the privacy manifest ([PrivacyInfo.xcprivacy](EchoAssist/PrivacyInfo.xcprivacy)) and the App Store text to cover background mic use and imported files.
   - [x] [docs/privacy.html](docs/privacy.html), now the only copy (Settings links to it): background captioning, the Live Activity and its notification, non-English captions, imported audio, saved translations, iOS language downloads, and the Watch.
   - [x] Privacy manifest checked: no new required-reason APIs (the import reads the recording date from the file's metadata through AVAsset, not file timestamps), so it is unchanged.
   - [ ] App Store description and privacy answers (not in the repo).
-- **Onboarding:** add pages for languages, import, live translation and the Watch.
+- **Onboarding:** add pages for languages, import and live translation.
   - [ ] Not done yet. The current pages are still accurate, but none show the new features. The pages need new demo clips, which have to be recorded on a device.
 - **README:** update the feature list and the speech pipeline section for the new models.
   - [x] Done, along with the app structure and requirements.
