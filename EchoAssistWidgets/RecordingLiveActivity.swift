@@ -143,13 +143,18 @@ private struct ElapsedTime: View {
 
 private struct StopButton: View {
     var body: some View {
+        // Drawn by hand: Live Activities don't render the glass button
+        // styles (the button disappears), and a plain filled capsule shows
+        // up the same on the Lock Screen and in the Dynamic Island.
         Button(intent: StopCaptioningIntent()) {
             Label("Stop", systemImage: "stop.fill")
                 .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, 4)
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(Color.red.opacity(0.85), in: Capsule())
         }
-        .buttonStyle(.glass)
-        .tint(.red)
+        .buttonStyle(.plain)
         .accessibilityLabel("Stop captioning and save")
     }
 }
