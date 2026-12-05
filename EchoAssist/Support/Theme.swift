@@ -131,8 +131,11 @@ struct SpeakerLine: Identifiable, Hashable, Codable {
     let text: String
 }
 
-/// Renders a speaker-labeled transcript (bold speaker name in the accent
-/// color + regular body).
+/// Renders a speaker-labeled transcript: the speaker's name in bold accent
+/// color, then what they said. A new paragraph starts after each long pause,
+/// but the name only shows when the speaker changes, so one person talking
+/// in bursts reads as a run of paragraphs rather than "Speaker 1:" on
+/// every line.
 struct SpeakerTranscriptView: View {
     let lines: [SpeakerLine]
     /// Non-empty while the user searches the transcript: every occurrence in
@@ -140,20 +143,51 @@ struct SpeakerTranscriptView: View {
     /// across all lines) equals `currentMatch` gets the stronger color.
     var searchTerm = ""
     var currentMatch = 0
+    /// Who spoke just before the first line, when this view continues a
+    /// transcript drawn elsewhere, so a continuing speaker isn't renamed.
+    var previousSpeaker: String? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            ForEach(Array(zip(lines, firstOrdinals)), id: \.0.id) { line, firstOrdinal in
-                let speaker = Text("\(line.speaker): ").bold()
-                    .foregroundStyle(EchoPalette.primary)
-                Text("\(speaker)\(highlighted(line.text, firstOrdinal: firstOrdinal))")
-                    .font(EchoFont.reading(.body))
-                    .foregroundStyle(EchoPalette.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .id(line.id)
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(rows, id: \.line.id) { row in
+                let body = highlighted(row.line.text, firstOrdinal: row.firstOrdinal)
+                Group {
+                    if row.showsSpeaker {
+                        let speaker = Text("\(row.line.speaker): ").bold()
+                            .foregroundStyle(EchoPalette.primary)
+                        Text("\(speaker)\(body)")
+                    } else {
+                        Text(body)
+                            .accessibilityLabel("\(row.line.speaker): \(row.line.text)")
+                    }
+                }
+                .font(EchoFont.reading(.body))
+                .foregroundStyle(EchoPalette.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                // A change of speaker gets the full gap; the same speaker
+                // carrying on after a pause, a paragraph's worth.
+                .padding(.top, row.index == 0 ? 0 : (row.showsSpeaker ? 20 : 10))
+                .id(row.line.id)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private struct Row {
+        let index: Int
+        let line: SpeakerLine
+        let firstOrdinal: Int
+        let showsSpeaker: Bool
+    }
+
+    private var rows: [Row] {
+        let ordinals = firstOrdinals
+        return lines.indices.map { index in
+            let before = index == 0 ? previousSpeaker : lines[index - 1].speaker
+            return Row(
+                index: index, line: lines[index], firstOrdinal: ordinals[index],
+                showsSpeaker: before != lines[index].speaker)
+        }
     }
 
     /// Global ordinal of each line's first match, so per-line highlighting

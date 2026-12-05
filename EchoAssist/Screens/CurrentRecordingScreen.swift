@@ -339,9 +339,11 @@ struct CurrentRecordingScreen: View {
                 })
         } else {
             VStack(alignment: .leading, spacing: 20) {
-                ForEach(session.lines) { line in
+                ForEach(Array(session.lines.enumerated()), id: \.element.id) { index, line in
                     VStack(alignment: .leading, spacing: 6) {
-                        SpeakerTranscriptView(lines: [line])
+                        SpeakerTranscriptView(
+                            lines: [line],
+                            previousSpeaker: index > 0 ? session.lines[index - 1].speaker : nil)
                         if let translated = translator.translation(ofBlock: line.text) {
                             translationText(translated)
                         }
@@ -352,7 +354,11 @@ struct CurrentRecordingScreen: View {
     }
 
     private func openBlockView(_ open: SpeakerLine) -> some View {
-        let speaker = Text("\(open.speaker): ").bold().foregroundStyle(EchoPalette.primary)
+        // Named only when someone new starts talking, like the closed lines.
+        let speaker =
+            session.lines.last?.speaker == open.speaker
+            ? Text("")
+            : Text("\(open.speaker): ").bold().foregroundStyle(EchoPalette.primary)
         let pending = session.pendingLine.isEmpty ? "" : " \(session.pendingLine)"
         let parts = translator.openBlockParts(open.text)
         return VStack(alignment: .leading, spacing: 6) {
